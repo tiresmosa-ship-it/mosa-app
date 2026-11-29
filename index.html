@@ -65,11 +65,18 @@
   .field-warn { border-color:#E59A1A !important; background:#FDEFD3 !important; }
   input, select, textarea { font-family: inherit; }
   .strike { text-decoration: line-through; color:#7A88A3; }
-  /* Tablet: columna centrada de 480 px */
-  @media (min-width: 600px) {
-    body { background:#F2F5FA; }
-    #root { max-width:480px; margin:0 auto; background:#FFFFFF; min-height:100vh; position:relative; box-shadow:0 0 0 1px #DDE3EE; }
-    #root .fixed.left-0.right-0 { left:50%; right:auto; width:480px; transform:translateX(-50%); }
+  /* Responsive 2A: fondos a todo el ancho, contenido centrado y legible */
+  @media (min-width: 768px) {
+    .wrap2a { padding-left: max(32px, calc(50% - 520px)) !important; padding-right: max(32px, calc(50% - 520px)) !important; }
+    .pie2a { padding-left: max(32px, calc(50% - 260px)) !important; padding-right: max(32px, calc(50% - 260px)) !important; }
+    .nav2a > div { max-width: 720px; margin: 0 auto; }
+    .lista2a { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; border: 0 !important; }
+    .lista2a > * { border: 2px solid #DDE3EE !important; }
+    .grilla2a { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .grilla2a > * { margin: 0 !important; }
+  }
+  @media (min-width: 1200px) {
+    .grilla2a.tres2a { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 </style>
 </head>
@@ -345,18 +352,18 @@ function Login({ onLogin }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col md:flex-row">
       {/* Diseño 2A (pantalla 01): el aguila saludando aparece SOLO aca */}
-      <div className="relative bg-[#011A4F] text-white h-[420px] shrink-0 overflow-hidden safe-top">
-        <div className="relative z-10 px-6 pt-[72px] flex flex-col gap-[22px]">
-          <img src="icons/mosa-logo-blanco.png" alt="MOSA" className="w-[140px] h-auto object-contain object-left" />
-          <div className="cond text-[46px] leading-[0.92]">Gestión de<br /><span className="text-[#0195E8]">neumáticos</span><br />de flota</div>
+      <div className="relative bg-[#011A4F] text-white h-[420px] md:h-auto md:min-h-screen md:w-1/2 shrink-0 overflow-hidden safe-top">
+        <div className="relative z-10 px-6 pt-[72px] md:px-12 md:pt-24 flex flex-col gap-[22px]">
+          <img src="icons/mosa-logo-blanco.png" alt="MOSA" className="w-[140px] md:w-[200px] h-auto object-contain object-left" />
+          <div className="cond text-[46px] md:text-[72px] leading-[0.92]">Gestión de<br /><span className="text-[#0195E8]">neumáticos</span><br />de flota</div>
           <span className="text-[12px] font-semibold tracking-[0.16em] uppercase text-[#C4CEE2]">App del mecánico</span>
         </div>
-        <img src="icons/aguila-saludo.png" alt="" className="absolute -right-7 -bottom-1.5 w-[230px] h-[230px] object-cover object-top" />
+        <img src="icons/aguila-saludo.png" alt="" className="absolute -right-7 -bottom-1.5 w-[230px] h-[230px] md:w-[300px] md:h-[300px] lg:w-[420px] lg:h-[420px] object-cover object-top" />
       </div>
 
-      <form onSubmit={submit} className="flex-1 flex flex-col gap-4 px-5 pt-6">
+      <form onSubmit={submit} className="flex-1 flex flex-col gap-4 px-5 pt-6 md:justify-center md:px-12 md:py-12 md:max-w-[520px] md:mx-auto md:w-full">
         <label className="flex flex-col gap-2">
           <span className="text-[12px] font-semibold tracking-[0.16em] uppercase text-[#34466B]">Usuario</span>
           <input value={usuario} onChange={e => setUsuario(e.target.value)} autoCapitalize="none" placeholder="Ingresa tu usuario"
@@ -373,8 +380,8 @@ function Login({ onLogin }) {
           </span>
         </label>
         {error && <div className="text-[14px] font-semibold text-[#B42318] bg-[#FBE4E5] border-l-4 border-[#D92D20] px-3 py-2">{error}</div>}
-        <div className="flex-1" />
-        <div className="flex flex-col items-center gap-3 pb-6">
+        <div className="flex-1 md:hidden" />
+        <div className="flex flex-col items-center gap-3 pb-6 md:pt-4">
           <button type="submit" disabled={loading} className="h-14 w-full bg-[#011A4F] text-white cond text-[19px] tracking-[0.1em] flex items-center justify-center disabled:opacity-60">
             {loading ? <span className="spinner" /> : "Iniciar sesión"}
           </button>
