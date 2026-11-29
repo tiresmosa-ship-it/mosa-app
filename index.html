@@ -5,29 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>MOSA System</title>
 <meta name="description" content="MOSA System - Gestión de neumáticos de flota" />
-<meta name="theme-color" content="#FFFFFF" />
+<meta name="theme-color" content="#011A4F" />
 <link rel="manifest" href="manifest.json" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" href="icons/icon-192.png" />
 
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" />
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
+  // Diseño 2A: navy MOSA, Barlow, esquinas rectas (solo contadores y avatar redondos)
   tailwind.config = {
     theme: {
+      borderRadius: { none: '0', sm: '0', DEFAULT: '0', md: '0', lg: '0', xl: '0', '2xl': '0', '3xl': '0', card: '0', full: '9999px' },
       extend: {
         colors: {
-          ink: '#0A0A0A',
-          sub: '#6B7280',
-          muted: '#9CA3AF',
+          ink: '#011A4F',
+          navy: '#011A4F',
+          mblue: '#0253B0',
+          cyan: '#0195E8',
+          sub: '#34466B',
+          muted: '#5A6886',
+          inactive: '#7A88A3',
           card: '#FFFFFF',
-          subtlebg: '#F7F7F7',
-          bd: '#EFEFEF',
-          bdstrong: '#E5E7EB'
+          subtlebg: '#F2F5FA',
+          tint: '#F2F5FA',
+          bd: '#DDE3EE',
+          bdstrong: '#C9D3E6'
         },
-        boxShadow: {
-          card: '0 1px 2px rgba(0,0,0,0.03), 0 6px 16px rgba(0,0,0,0.04)'
-        },
-        borderRadius: { card: '16px' }
+        boxShadow: { card: 'none' },
+        fontFamily: { cond: ['"Barlow Condensed"', 'sans-serif'] }
       }
     }
   }
@@ -39,24 +46,34 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin></script>
 
 <style>
-  html, body { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, sans-serif; background:#FFFFFF; -webkit-tap-highlight-color: transparent; }
+  html, body { font-family: 'Barlow', -apple-system, BlinkMacSystemFont, sans-serif; background:#FFFFFF; color:#011A4F; -webkit-tap-highlight-color: transparent; }
   * { -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, button, .cond { font-family: 'Barlow Condensed', 'Barlow', sans-serif; }
+  h1, h2, h3, .cond { text-transform: uppercase; font-weight: 600 !important; letter-spacing: .01em; }
+  button:not(.normal-case) { text-transform: uppercase !important; letter-spacing: .02em; }
+  [class*="rounded-["]:not(.rounded-full), [class*="rounded-t-["] { border-radius: 0 !important; }
   ::-webkit-scrollbar { height: 8px; width: 8px; }
-  ::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb { background: #C9D3E6; }
   ::-webkit-scrollbar-track { background: transparent; }
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
   .safe-top { padding-top: env(safe-area-inset-top); }
   @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
   .anim-blink { animation: blink 1s ease-in-out infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .spinner { border: 3px solid #E5E7EB; border-top-color: #111111; border-radius: 50%; width: 22px; height: 22px; animation: spin 0.7s linear infinite; }
-  .field-alert { border-color:#EF4444 !important; background:#FEE2E2 !important; }
-  .field-warn { border-color:#F59E0B !important; background:#FEF3C7 !important; }
+  .spinner { border: 3px solid #C9D3E6; border-top-color: #011A4F; border-radius: 50%; width: 22px; height: 22px; animation: spin 0.7s linear infinite; }
+  .field-alert { border-color:#D92D20 !important; background:#FBE4E5 !important; }
+  .field-warn { border-color:#E59A1A !important; background:#FDEFD3 !important; }
   input, select, textarea { font-family: inherit; }
-  .strike { text-decoration: line-through; color:#9CA3AF; }
+  .strike { text-decoration: line-through; color:#7A88A3; }
+  /* Tablet: columna centrada de 480 px */
+  @media (min-width: 600px) {
+    body { background:#F2F5FA; }
+    #root { max-width:480px; margin:0 auto; background:#FFFFFF; min-height:100vh; position:relative; box-shadow:0 0 0 1px #DDE3EE; }
+    #root .fixed.left-0.right-0 { left:50%; right:auto; width:480px; transform:translateX(-50%); }
+  }
 </style>
 </head>
-<body class="bg-white text-ink">
+<body class="text-ink">
 <div id="root"></div>
 
 <script src="js/supabase.js"></script>
@@ -136,29 +153,29 @@ const Icon = {
    UI BASICOS
 ===================================================================== */
 function Button({ variant = "primary", className = "", children, ...props }) {
-  const base = "h-14 px-5 rounded-2xl font-bold text-[15px] transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2";
+  const base = "h-14 px-5 font-semibold text-[18px] tracking-wide transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2";
   const variants = {
-    primary: "bg-ink text-white",
-    ghost: "bg-transparent text-ink border border-bdstrong",
-    danger: "bg-[#FEE2E2] text-[#B91C1C]",
-    subtle: "bg-[#F3F4F6] text-ink"
+    primary: "bg-[#0253B0] text-white",
+    ghost: "bg-white text-[#0253B0] border-2 border-[#0253B0]",
+    danger: "bg-[#D92D20] text-white",
+    subtle: "bg-white text-[#0253B0] border-2 border-[#C9D3E6]"
   };
   return <button className={cx(base, variants[variant], className)} {...props}>{children}</button>;
 }
 function Field({ label, required, children, hint }) {
   return (
     <label className="block">
-      <span className="block text-[13px] font-semibold text-[#374151] mb-1.5">{label}{required && <span className="text-red-500"> *</span>}</span>
+      <span className="block cond text-[14px] text-[#34466B] mb-1.5">{label}{required && <span className="text-red-500"> *</span>}</span>
       {children}
       {hint && <span className="block text-xs text-muted mt-1">{hint}</span>}
     </label>
   );
 }
 function TextInput({ className = "", alert, warn, ...props }) {
-  return <input className={cx("w-full h-[52px] px-4 rounded-2xl border bg-[#F3F4F6] border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-ink/20 placeholder:text-muted", alert && "field-alert", warn && !alert && "field-warn", className)} {...props} />;
+  return <input className={cx("w-full h-14 px-4 border-2 bg-white border-[#C9D3E6] text-[16px] focus:outline-none focus:border-[#0195E8] placeholder:text-muted", alert && "field-alert", warn && !alert && "field-warn", className)} {...props} />;
 }
 function Select({ className = "", children, ...props }) {
-  return <select className={cx("w-full h-[52px] px-4 rounded-2xl border bg-[#F3F4F6] border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-ink/20", className)} {...props}>{children}</select>;
+  return <select className={cx("w-full h-14 px-4 border-2 bg-white border-[#C9D3E6] text-[16px] focus:outline-none focus:border-[#0195E8]", className)} {...props}>{children}</select>;
 }
 function MarcaSelect({ value, onChange }) {
   const isOtra = value && !MARCAS_NEUMATICOS.slice(0, -1).includes(value);
@@ -328,14 +345,15 @@ function Login({ onLogin }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col px-6 pt-16 safe-top">
-      <div className="w-14 h-14 rounded-2xl bg-ink flex items-center justify-center mb-6">
-        <Icon.gauge width="28" height="28" className="text-white" />
+    <div className="min-h-screen flex flex-col">
+      {/* Diseño 2A: el aguila saludando aparece SOLO aca, en el inicio de sesion */}
+      <div className="bg-[#011A4F] text-white px-6 pt-10 pb-6 safe-top flex flex-col items-center text-center border-b-4 border-[#0195E8]">
+        <img src="icons/aguila-saludo.png" alt="" className="w-40 h-40 object-contain" />
+        <img src="icons/mosa-logo-blanco.png" alt="MOSA" className="h-12 object-contain mt-2" />
+        <p className="cond text-[17px] tracking-wider text-[#C9D3E6] mt-3">Gestión de neumáticos de flota</p>
       </div>
-      <h1 className="text-[34px] font-extrabold tracking-tight leading-none">MOSA System</h1>
-      <p className="text-[15px] font-medium text-sub mt-2 mb-10">Gestión de neumáticos de flota</p>
 
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-4 px-6 pt-6">
         <Field label="Usuario">
           <TextInput placeholder="Ingresa tu usuario" value={usuario} onChange={e => setUsuario(e.target.value)} autoCapitalize="none" />
         </Field>
@@ -354,7 +372,7 @@ function Login({ onLogin }) {
       </form>
 
       <div className="flex-1" />
-      <p className="text-[12px] text-[#B0B3B8] text-center pb-8">MOSA System v1.0 · Soporte técnico</p>
+      <p className="text-[14px] text-[#5A6886] text-center pb-8 px-6">MOSA System · <span className="text-[#0253B0] font-semibold">Soporte técnico</span></p>
     </div>
   );
 }

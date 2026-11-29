@@ -5,29 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>MOSA System</title>
 <meta name="description" content="MOSA System - Gestión de neumáticos de flota" />
-<meta name="theme-color" content="#FFFFFF" />
+<meta name="theme-color" content="#011A4F" />
 <link rel="manifest" href="manifest.json" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 <link rel="icon" type="image/png" href="icons/icon-192.png" />
 
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" />
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
+  // Diseño 2A: navy MOSA, Barlow, esquinas rectas (solo contadores y avatar redondos)
   tailwind.config = {
     theme: {
+      borderRadius: { none: '0', sm: '0', DEFAULT: '0', md: '0', lg: '0', xl: '0', '2xl': '0', '3xl': '0', card: '0', full: '9999px' },
       extend: {
         colors: {
-          ink: '#0A0A0A',
-          sub: '#6B7280',
-          muted: '#9CA3AF',
+          ink: '#011A4F',
+          navy: '#011A4F',
+          mblue: '#0253B0',
+          cyan: '#0195E8',
+          sub: '#34466B',
+          muted: '#5A6886',
+          inactive: '#7A88A3',
           card: '#FFFFFF',
-          subtlebg: '#F7F7F7',
-          bd: '#EFEFEF',
-          bdstrong: '#E5E7EB'
+          subtlebg: '#F2F5FA',
+          tint: '#F2F5FA',
+          bd: '#DDE3EE',
+          bdstrong: '#C9D3E6'
         },
-        boxShadow: {
-          card: '0 1px 2px rgba(0,0,0,0.03), 0 6px 16px rgba(0,0,0,0.04)'
-        },
-        borderRadius: { card: '16px' }
+        boxShadow: { card: 'none' },
+        fontFamily: { cond: ['"Barlow Condensed"', 'sans-serif'] }
       }
     }
   }
@@ -39,24 +46,34 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin></script>
 
 <style>
-  html, body { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, sans-serif; background:#FFFFFF; -webkit-tap-highlight-color: transparent; }
+  html, body { font-family: 'Barlow', -apple-system, BlinkMacSystemFont, sans-serif; background:#FFFFFF; color:#011A4F; -webkit-tap-highlight-color: transparent; }
   * { -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, button, .cond { font-family: 'Barlow Condensed', 'Barlow', sans-serif; }
+  h1, h2, h3, .cond { text-transform: uppercase; font-weight: 600 !important; letter-spacing: .01em; }
+  button:not(.normal-case) { text-transform: uppercase !important; letter-spacing: .02em; }
+  [class*="rounded-["]:not(.rounded-full), [class*="rounded-t-["] { border-radius: 0 !important; }
   ::-webkit-scrollbar { height: 8px; width: 8px; }
-  ::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb { background: #C9D3E6; }
   ::-webkit-scrollbar-track { background: transparent; }
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
   .safe-top { padding-top: env(safe-area-inset-top); }
   @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
   .anim-blink { animation: blink 1s ease-in-out infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .spinner { border: 3px solid #E5E7EB; border-top-color: #111111; border-radius: 50%; width: 22px; height: 22px; animation: spin 0.7s linear infinite; }
-  .field-alert { border-color:#EF4444 !important; background:#FEE2E2 !important; }
-  .field-warn { border-color:#F59E0B !important; background:#FEF3C7 !important; }
+  .spinner { border: 3px solid #C9D3E6; border-top-color: #011A4F; border-radius: 50%; width: 22px; height: 22px; animation: spin 0.7s linear infinite; }
+  .field-alert { border-color:#D92D20 !important; background:#FBE4E5 !important; }
+  .field-warn { border-color:#E59A1A !important; background:#FDEFD3 !important; }
   input, select, textarea { font-family: inherit; }
-  .strike { text-decoration: line-through; color:#9CA3AF; }
+  .strike { text-decoration: line-through; color:#7A88A3; }
+  /* Tablet: columna centrada de 480 px */
+  @media (min-width: 600px) {
+    body { background:#F2F5FA; }
+    #root { max-width:480px; margin:0 auto; background:#FFFFFF; min-height:100vh; position:relative; box-shadow:0 0 0 1px #DDE3EE; }
+    #root .fixed.left-0.right-0 { left:50%; right:auto; width:480px; transform:translateX(-50%); }
+  }
 </style>
 </head>
-<body class="bg-white text-ink">
+<body class="text-ink">
 <div id="root"></div>
 
 <script src="js/supabase.js"></script>
@@ -154,29 +171,29 @@ function IconoAutoinflado(props) {
    UI BASICOS
 ===================================================================== */
 function Button({ variant = "primary", className = "", children, ...props }) {
-  const base = "h-14 px-5 rounded-2xl font-bold text-[15px] transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2";
+  const base = "h-14 px-5 font-semibold text-[18px] tracking-wide transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2";
   const variants = {
-    primary: "bg-ink text-white",
-    ghost: "bg-transparent text-ink border border-bdstrong",
-    danger: "bg-[#FEE2E2] text-[#B91C1C]",
-    subtle: "bg-[#F3F4F6] text-ink"
+    primary: "bg-[#0253B0] text-white",
+    ghost: "bg-white text-[#0253B0] border-2 border-[#0253B0]",
+    danger: "bg-[#D92D20] text-white",
+    subtle: "bg-white text-[#0253B0] border-2 border-[#C9D3E6]"
   };
   return <button className={cx(base, variants[variant], className)} {...props}>{children}</button>;
 }
 function Field({ label, required, children, hint }) {
   return (
     <label className="block">
-      <span className="block text-[13px] font-semibold text-[#374151] mb-1.5">{label}{required && <span className="text-red-500"> *</span>}</span>
+      <span className="block cond text-[14px] text-[#34466B] mb-1.5">{label}{required && <span className="text-red-500"> *</span>}</span>
       {children}
       {hint && <span className="block text-xs text-muted mt-1">{hint}</span>}
     </label>
   );
 }
 function TextInput({ className = "", alert, warn, ...props }) {
-  return <input className={cx("w-full h-[52px] px-4 rounded-2xl border bg-[#F3F4F6] border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-ink/20 placeholder:text-muted", alert && "field-alert", warn && !alert && "field-warn", className)} {...props} />;
+  return <input className={cx("w-full h-14 px-4 border-2 bg-white border-[#C9D3E6] text-[16px] focus:outline-none focus:border-[#0195E8] placeholder:text-muted", alert && "field-alert", warn && !alert && "field-warn", className)} {...props} />;
 }
 function Select({ className = "", children, ...props }) {
-  return <select className={cx("w-full h-[52px] px-4 rounded-2xl border bg-[#F3F4F6] border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-ink/20", className)} {...props}>{children}</select>;
+  return <select className={cx("w-full h-14 px-4 border-2 bg-white border-[#C9D3E6] text-[16px] focus:outline-none focus:border-[#0195E8]", className)} {...props}>{children}</select>;
 }
 function MarcaSelect({ value, onChange }) {
   const isOtra = value && !MARCAS_NEUMATICOS.slice(0, -1).includes(value);
@@ -195,26 +212,26 @@ function MarcaSelect({ value, onChange }) {
   );
 }
 function TextArea({ className = "", ...props }) {
-  return <textarea className={cx("w-full min-h-[90px] px-4 py-3 rounded-2xl border bg-[#F3F4F6] border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-ink/20", className)} {...props} />;
+  return <textarea className={cx("w-full min-h-[90px] px-4 py-3 border-2 bg-white border-[#C9D3E6] focus:outline-none focus:border-[#0195E8]", className)} {...props} />;
 }
 function Card({ className = "", children }) {
   return <div className={cx("bg-white rounded-card shadow-card border border-bd p-5", className)}>{children}</div>;
 }
 function Badge({ children, color = "gray" }) {
   const colors = {
-    gray: "bg-[#F3F4F6] text-[#374151]", green: "bg-[#DCFCE7] text-[#15803D]",
-    red: "bg-[#FEE2E2] text-[#B91C1C]", amber: "bg-[#FEF3C7] text-[#92400E]", black: "bg-ink text-white",
-    blue: "bg-[#DBEAFE] text-[#1D4ED8]", orange: "bg-[#FFEDD5] text-[#C2410C]"
+    gray: "bg-[#F2F5FA] text-[#34466B]", green: "bg-[#E3F3EA] text-[#11734A]",
+    red: "bg-[#FBE4E5] text-[#B42318]", amber: "bg-[#FDEFD3] text-[#8A4B00]", black: "bg-[#011A4F] text-white",
+    blue: "bg-[#E4EBF6] text-[#0253B0]", orange: "bg-[#FDEFD3] text-[#8A4B00]"
   };
-  return <span className={cx("px-3 py-1 rounded-full text-[12px] font-bold", colors[color])}>{children}</span>;
+  return <span className={cx("px-2 py-0.5 cond text-[13px] whitespace-nowrap", colors[color])}>{children}</span>;
 }
 function Modal({ title, onClose, children, wide, footer }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
-      <div className={cx("bg-white w-full sm:rounded-card rounded-t-[24px] max-h-[92vh] overflow-y-auto", wide ? "sm:max-w-2xl" : "sm:max-w-md")}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#011A4F]/50 p-0" onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
+      <div className={cx("bg-white w-full max-h-[92vh] overflow-y-auto border-t-4 border-[#0195E8]", wide ? "sm:max-w-2xl" : "sm:max-w-[480px]")}>
         <div className="sticky top-0 bg-white border-b border-bd px-5 py-4 flex items-center justify-between z-10">
-          <h3 className="text-lg font-extrabold">{title}</h3>
-          {onClose && <button onClick={onClose} className="w-9 h-9 rounded-full hover:bg-[#F3F4F6] flex items-center justify-center text-sub"><Icon.close width="18" height="18"/></button>}
+          <h3 className="text-[22px] text-[#011A4F]">{title}</h3>
+          {onClose && <button onClick={onClose} className="w-12 h-12 -mr-3 flex items-center justify-center text-[#34466B]"><Icon.close width="22" height="22"/></button>}
         </div>
         <div className="p-5">{children}</div>
         {footer && <div className="sticky bottom-0 bg-white border-t border-bd p-4">{footer}</div>}
@@ -284,8 +301,8 @@ function OfflineBadge() {
   if (online && pending === 0) return null;
   return (
     <div className="px-4">
-      {!online && <div className="mb-2 rounded-xl bg-[#FEE2E2] text-[#B91C1C] text-xs font-bold px-3 py-2 text-center">Sin conexión</div>}
-      {pending > 0 && <div className="mb-2 rounded-xl bg-[#FEF3C7] text-[#92400E] text-xs font-bold px-3 py-2 text-center">{pending} registro{pending !== 1 ? "s" : ""} pendiente{pending !== 1 ? "s" : ""} de sincronizar</div>}
+      {!online && <div className="mb-2 bg-[#34466B] text-white cond text-[14px] px-3 py-2 text-center">Sin conexión · se guarda en el teléfono</div>}
+      {pending > 0 && <div className="mb-2 bg-[#FDEFD3] text-[#8A4B00] cond text-[14px] px-3 py-2 text-center">{pending} registro{pending !== 1 ? "s" : ""} pendiente{pending !== 1 ? "s" : ""} de sincronizar</div>}
     </div>
   );
 }
@@ -301,20 +318,20 @@ function BottomNav({ view, setView, disabledExcept, alertasNoLeidas }) {
     { id: "perfil", label: "Perfil", icon: Icon.user }
   ];
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-bd safe-bottom z-30">
+    <div className="fixed bottom-0 left-0 right-0 bg-[#011A4F] border-t-2 border-[#0195E8] safe-bottom z-30">
       <div className="flex">
         {items.map(it => {
           const active = view === it.id;
           const disabled = disabledExcept && !disabledExcept.includes(it.id);
           return (
-            <button key={it.id} disabled={disabled} onClick={() => setView(it.id)} className={cx("relative flex-1 flex flex-col items-center gap-1 py-2.5", disabled && "opacity-30")}>
+            <button key={it.id} disabled={disabled} onClick={() => setView(it.id)} className={cx("relative flex-1 flex flex-col items-center gap-1 min-h-[60px] py-2", active && "bg-[#0253B0]", disabled && "opacity-30")}>
               <span className="relative">
-                <it.icon width="24" height="24" className={active ? "text-ink" : "text-[#B0B3B8]"} />
+                <it.icon width="24" height="24" className={active ? "text-white" : "text-[#7A88A3]"} />
                 {it.id === "alertas" && alertasNoLeidas > 0 && (
-                  <span className="absolute -top-1 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#EF4444] text-white text-[10px] font-bold flex items-center justify-center">{alertasNoLeidas > 99 ? "99+" : alertasNoLeidas}</span>
+                  <span className="absolute -top-1 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#D92D20] text-white text-[10px] font-bold flex items-center justify-center">{alertasNoLeidas > 99 ? "99+" : alertasNoLeidas}</span>
                 )}
               </span>
-              <span className={cx("text-[10.5px] font-semibold", active ? "text-ink" : "text-[#B0B3B8]")}>{it.label}</span>
+              <span className={cx("cond text-[13px]", active ? "text-white" : "text-[#7A88A3]")}>{it.label}</span>
             </button>
           );
         })}
@@ -334,6 +351,31 @@ const { useRef } = React;
 // muestra una lista real para elegir. Sin cambios de comportamiento para
 // mecanicos de una sola empresa (Carlos/Pedro/Miguel siguen viendo la misma
 // pantalla de "confirmar" de siempre).
+// Diseño 2A: cabecera navy comun de las pantallas de inicio de turno.
+function HeaderNavy({ user, paso, children }) {
+  return (
+    <div className="bg-[#011A4F] text-white px-5 pt-10 pb-4 safe-top">
+      <p className="text-[13px] text-[#C9D3E6] capitalize">{formatDateLong()}</p>
+      <p className="cond text-[30px] leading-none mt-1">Hola, {user ? user.nombre : ""}</p>
+      {paso && <p className="cond text-[14px] text-[#0195E8] mt-2 tracking-wider">{paso}</p>}
+      {children}
+    </div>
+  );
+}
+function FilaSeleccion({ activa, onClick, titulo, sub }) {
+  return (
+    <button type="button" onClick={onClick}
+      style={{ borderLeft: `4px solid ${activa ? "#0195E8" : "#FFFFFF"}` }} className={cx("w-full text-left min-h-[64px] px-4 py-3 flex items-center gap-3 normal-case", activa ? "bg-[#E4EBF6]" : "bg-white")}>
+      <div className="flex-1 min-w-0">
+        <p className="cond text-[20px] text-[#011A4F] leading-tight">{titulo}</p>
+        {sub && <p className="text-[13px] text-[#5A6886]" style={{ fontFamily: "Barlow" }}>{sub}</p>}
+      </div>
+      <span className={cx("w-7 h-7 flex items-center justify-center shrink-0 border-2", activa ? "bg-[#0195E8] border-[#0195E8]" : "border-[#C9D3E6]")}>
+        {activa && <Icon.check width="16" height="16" className="text-white" />}
+      </span>
+    </button>
+  );
+}
 function SeleccionEmpresa({ user, onConfirm }) {
   const idsEmpresas = [user.cliente_id, ...((user.empresas_adicionales || []).filter(id => id && id !== user.cliente_id))];
   const multiples = idsEmpresas.length > 1;
@@ -349,29 +391,25 @@ function SeleccionEmpresa({ user, onConfirm }) {
     onConfirm(seleccionada);
   }
   return (
-    <div className="min-h-screen flex flex-col px-6 pt-16 safe-top">
-      <p className="text-[14px] text-muted mb-2">Antes de comenzar</p>
-      <h1 className="text-[28px] font-extrabold leading-tight mb-8">¿En qué empresa vas a trabajar hoy?</h1>
-      {clientes === null ? (
-        <div className="flex justify-center py-8"><span className="spinner" /></div>
-      ) : (
-        <div className="space-y-3 mb-4">
-          {clientes.map(c => (
-            <button key={c.id_cliente} type="button" onClick={() => setSeleccionada(c.id_cliente)}
-              className={cx("w-full text-left bg-white rounded-card shadow-card border p-5 flex items-center gap-3",
-                seleccionada === c.id_cliente ? "border-ink" : "border-bd")}>
-              <div className="w-12 h-12 rounded-2xl bg-[#F3F4F6] flex items-center justify-center shrink-0"><Icon.truck width="24" height="24" /></div>
-              <div className="flex-1 min-w-0">
-                <p className="font-extrabold text-[16px]">{c.nombre}</p>
-                <p className="text-[12.5px] text-muted">{multiples ? "Tocá para elegir" : "Empresa asignada"}</p>
-              </div>
-              {multiples && seleccionada === c.id_cliente && <span className="text-[18px] shrink-0">✓</span>}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="flex-1" />
-      <Button className="w-full mb-8" disabled={!seleccionada} onClick={confirmar}>Confirmar empresa</Button>
+    <div className="min-h-screen flex flex-col pb-28">
+      <HeaderNavy user={user} paso="Paso 1 de 2 · Empresa" />
+      <div className="px-5 pt-5">
+        <h1 className="text-[28px] leading-tight text-[#011A4F] mb-1">¿En qué empresa vas a trabajar hoy?</h1>
+        <p className="text-[15px] text-[#34466B] mb-5">{multiples ? "Elegí una empresa para continuar." : "Confirmá tu empresa asignada."}</p>
+        {clientes === null ? (
+          <div className="flex justify-center py-8"><span className="spinner" /></div>
+        ) : (
+          <div className="border-2 border-[#DDE3EE] divide-y-2 divide-[#DDE3EE]">
+            {clientes.map(c => (
+              <FilaSeleccion key={c.id_cliente} activa={seleccionada === c.id_cliente} onClick={() => setSeleccionada(c.id_cliente)}
+                titulo={c.nombre} sub={multiples ? "Tocá para elegir" : "Empresa asignada"} />
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#DDE3EE] p-4 safe-bottom z-20">
+        <Button className="w-full" disabled={!seleccionada} onClick={confirmar}>Confirmar empresa</Button>
+      </div>
     </div>
   );
 }
@@ -388,14 +426,14 @@ function Stepper({ value, onChange }) {
         onChange={e => setTmp(e.target.value.replace(/[^0-9]/g, ""))}
         onBlur={() => { setEditing(false); onChange(Math.max(0, parseInt(tmp || "0", 10))); }}
         onKeyDown={e => { if (e.key === "Enter") e.target.blur(); }}
-        className="w-14 h-9 text-center rounded-lg border border-bdstrong font-bold" />
+        className="w-[52px] h-12 text-center border-2 border-[#0195E8] cond text-[22px] text-[#011A4F]" />
     );
   }
   return (
-    <div className="flex items-center gap-2">
-      <button type="button" disabled={value <= 0} onClick={() => onChange(Math.max(0, value - 1))} className="w-9 h-9 rounded-lg bg-[#F3F4F6] font-bold text-lg disabled:opacity-40">−</button>
-      <button type="button" onClick={() => { setTmp(String(value)); setEditing(true); }} className="w-10 text-center font-bold">{value}</button>
-      <button type="button" onClick={() => onChange(value + 1)} className="w-9 h-9 rounded-lg bg-[#F3F4F6] font-bold text-lg">+</button>
+    <div className="flex items-stretch border-2 border-[#C9D3E6] shrink-0">
+      <button type="button" disabled={value <= 0} onClick={() => onChange(Math.max(0, value - 1))} className="w-12 h-12 text-[24px] text-[#0253B0] disabled:text-[#C9D3E6]">−</button>
+      <button type="button" onClick={() => { setTmp(String(value)); setEditing(true); }} className="w-[52px] text-center text-[22px] text-[#011A4F] border-x-2 border-[#C9D3E6]">{value}</button>
+      <button type="button" onClick={() => onChange(value + 1)} className="w-12 h-12 text-[24px] text-[#0253B0]">+</button>
     </div>
   );
 }
@@ -427,27 +465,47 @@ const CHECK_DIARIO_DRAFT_KEY = (clienteId) => `mosa_checkdiario_draft_${clienteI
 // comparten entre CheckDiario (Paso 1/2) y ReconteoCierre (mismo Paso 1/2 al
 // cerrar la jornada), asi los dos formularios quedan visual y
 // estructuralmente identicos sin duplicar el JSX.
+// Diseño 2A: fila de conteo (checkbox + nombre + stepper) y acordeon por bodega.
+function ItemConteo({ checked, onToggle, label, value, onChange }) {
+  return (
+    <div style={{ borderLeft: `4px solid ${checked ? "#1E8A5A" : "#E59A1A"}` }} className="flex items-center gap-3 px-3 py-2 min-h-[64px] bg-white">
+      <button type="button" onClick={onToggle} aria-label="Marcar revisado" className="w-12 h-12 -ml-1 flex items-center justify-center shrink-0">
+        <span className={cx("w-7 h-7 flex items-center justify-center border-2", checked ? "bg-[#1E8A5A] border-[#1E8A5A]" : "bg-white border-[#C9D3E6]")}>
+          {checked && <Icon.check width="16" height="16" className="text-white" />}
+        </span>
+      </button>
+      <span className="text-[16px] font-medium text-[#011A4F] flex-1 leading-tight">{label}</span>
+      <Stepper value={value} onChange={onChange} />
+    </div>
+  );
+}
+function Acordeon({ titulo, hechos, total, abiertoInicial, children }) {
+  const [abierto, setAbierto] = useState(abiertoInicial !== false);
+  const completo = hechos === total;
+  return (
+    <div className="border-2 border-[#DDE3EE] mb-3">
+      <button type="button" onClick={() => setAbierto(a => !a)} className="w-full min-h-[52px] px-4 flex items-center gap-3 bg-[#F2F5FA] text-[#011A4F]">
+        <span className="text-[19px] flex-1 text-left">{titulo}</span>
+        <span className={cx("px-2 py-0.5 text-[14px]", completo ? "bg-[#E3F3EA] text-[#11734A]" : "bg-[#FDEFD3] text-[#8A4B00]")}>{hechos}/{total}</span>
+        <Icon.back width="14" height="14" style={{ transform: abierto ? "rotate(90deg)" : "rotate(-90deg)" }} />
+      </button>
+      {abierto && <div className="divide-y divide-[#DDE3EE]">{children}</div>}
+    </div>
+  );
+}
 function PasoStockNeumaticos({ titulo, stockNeu, toggleStockNeu, setStockNeuVal, bodegas }) {
   const lista = bodegas || BODEGAS_NEU_TODAS;
   return (
-    <div className="px-0 pt-4">
-      <p className="font-extrabold text-[17px] mb-3">{titulo}</p>
-      <p className="text-[12.5px] text-muted mb-3">Marcá el check para confirmar que revisaste el ítem, aunque tengas 0.</p>
+    <div className="pt-4">
+      <p className="cond text-[22px] text-[#011A4F] mb-1">{titulo}</p>
+      <p className="text-[14px] text-[#5A6886] mb-3">Marcá el check para confirmar que revisaste el ítem, aunque tengas 0.</p>
       {lista.map(b => (
-        <Card key={b.key} className="mb-4">
-          <p className="font-bold text-[15px] mb-3">{b.label}</p>
-          <div className="space-y-2">
-            {TIPOS_NEU.map(t => (
-              <div key={t.key} className={cx("bg-white rounded-2xl border shadow-card px-4 py-3 flex items-center gap-3", stockNeu[b.key][t.key].checked ? "border-bd" : "border-[#F59E0B]")}>
-                <button type="button" onClick={() => toggleStockNeu(b.key, t.key)} className={cx("w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border", stockNeu[b.key][t.key].checked ? "bg-ink border-ink" : "bg-white border-[#D1D5DB]")}>
-                  {stockNeu[b.key][t.key].checked && <Icon.check width="15" height="15" className="text-white" />}
-                </button>
-                <span className="text-[14px] font-semibold text-[#1F2937] flex-1">{t.label}</span>
-                <Stepper value={stockNeu[b.key][t.key].value} onChange={v => setStockNeuVal(b.key, t.key, v)} />
-              </div>
-            ))}
-          </div>
-        </Card>
+        <Acordeon key={b.key} titulo={b.label} hechos={TIPOS_NEU.filter(t => stockNeu[b.key][t.key].checked).length} total={TIPOS_NEU.length}>
+          {TIPOS_NEU.map(t => (
+            <ItemConteo key={t.key} checked={stockNeu[b.key][t.key].checked} onToggle={() => toggleStockNeu(b.key, t.key)}
+              label={t.label.replace("🔹 ", "")} value={stockNeu[b.key][t.key].value} onChange={v => setStockNeuVal(b.key, t.key, v)} />
+          ))}
+        </Acordeon>
       ))}
     </div>
   );
@@ -455,20 +513,15 @@ function PasoStockNeumaticos({ titulo, stockNeu, toggleStockNeu, setStockNeuVal,
 function PasoStockLlantas({ stockPatio, toggleStockPatio, setStockPatioVal, fields }) {
   const campos = fields || PATIO_FIELDS;
   return (
-    <div className="px-0 pt-4">
-      <p className="font-extrabold text-[17px] mb-3">Stock de llantas</p>
-      <p className="text-[12.5px] text-muted mb-3">Marcá el check para confirmar que revisaste el ítem, aunque tengas 0.</p>
-      <div className="space-y-2 mb-4">
+    <div className="pt-4">
+      <p className="cond text-[22px] text-[#011A4F] mb-1">Stock de llantas</p>
+      <p className="text-[14px] text-[#5A6886] mb-3">Marcá el check para confirmar que revisaste el ítem, aunque tengas 0.</p>
+      <Acordeon titulo="Llantas en patio" hechos={campos.filter(f => stockPatio[f.key].checked).length} total={campos.length}>
         {campos.map(f => (
-          <div key={f.key} className={cx("bg-white rounded-2xl border shadow-card px-4 py-3 flex items-center gap-3", stockPatio[f.key].checked ? "border-bd" : "border-[#F59E0B]")}>
-            <button type="button" onClick={() => toggleStockPatio(f.key)} className={cx("w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border", stockPatio[f.key].checked ? "bg-ink border-ink" : "bg-white border-[#D1D5DB]")}>
-              {stockPatio[f.key].checked && <Icon.check width="15" height="15" className="text-white" />}
-            </button>
-            <span className="text-[14px] font-semibold text-[#1F2937] flex-1">{f.label}</span>
-            <Stepper value={stockPatio[f.key].value} onChange={v => setStockPatioVal(f.key, v)} />
-          </div>
+          <ItemConteo key={f.key} checked={stockPatio[f.key].checked} onToggle={() => toggleStockPatio(f.key)}
+            label={f.label} value={stockPatio[f.key].value} onChange={v => setStockPatioVal(f.key, v)} />
         ))}
-      </div>
+      </Acordeon>
     </div>
   );
 }
@@ -503,6 +556,7 @@ function CheckDiario({ user, clienteId, onDone, cfg }) {
   const [saving, setSaving] = useState(false);
   const [discrepancias, setDiscrepancias] = useState(null); // null = no evaluado, [] = sin diferencias, [...] = con diferencias
   const [comentariosPorItem, setComentariosPorItem] = useState({}); // { idDiscrepancia: texto } -- comentario individual por item
+  const [completado, setCompletado] = useState(false); // Diseño 2A: pantalla "Check completado" antes de ir a Inicio
   const [pushToast, toastNode] = useToasts();
 
   useEffect(() => {
@@ -607,114 +661,133 @@ function CheckDiario({ user, clienteId, onDone, cfg }) {
       }
     } catch (e) { console.error("No se pudo comparar el inventario", e); }
 
-    pushToast(navigator.onLine ? "✓ Check diario completado" : "📋 Guardado localmente — se sincronizará al reconectar", navigator.onLine ? "green" : "amber");
     setSaving(false);
-    setTimeout(onDone, 700);
+    setCompletado(true);
   }
 
   if (discrepancias) {
     return (
-      <div className="min-h-screen flex flex-col px-6 pt-16 safe-top">
+      <div className="min-h-screen flex flex-col bg-[#011A4F]/50">
         {toastNode}
-        <div className="w-14 h-14 rounded-2xl bg-[#FEE2E2] flex items-center justify-center mb-5 text-2xl">⚠</div>
-        <h1 className="text-[22px] font-extrabold leading-tight mb-2">Tu conteo difiere del inventario registrado</h1>
-        <p className="text-[13.5px] text-sub mb-5">Podés seguir trabajando igual. Se le enviará una alerta a tu supervisor.</p>
-        <div className="space-y-3 mb-5">
-          {discrepancias.diffs.map(d => (
-            <div key={d.id || d.bucket} className="bg-[#FEF3C7] rounded-2xl px-4 py-3">
-              <p className="font-bold text-[14px] text-[#92400E]">⚠️ Diferencia en {d.label}</p>
-              <p className="text-[12.5px] text-[#92400E] mb-2">Esperadas: {d.sistema} · Contadas: {d.fisico}</p>
-              <p className="text-[11.5px] font-semibold text-[#92400E] mb-1">💬 Observación para esta diferencia</p>
-              <TextArea placeholder="Escribe aquí la razón..." rows={2}
-                value={comentariosPorItem[d.id] || ""} onChange={e => setComentariosPorItem(c => ({ ...c, [d.id]: e.target.value }))} />
-            </div>
-          ))}
-        </div>
         <div className="flex-1" />
-        <Button className="w-full mt-5 mb-8" onClick={() => { guardarComentariosDiscrepancias(comentariosPorItem).catch(() => {}); onDone(); }}>Entendido, continuar</Button>
+        <div className="bg-white border-t-4 border-[#E59A1A] px-5 pt-5 pb-28">
+          <span className="inline-block cond text-[14px] px-2 py-0.5 bg-[#FDEFD3] text-[#8A4B00] mb-3">Aviso de diferencia</span>
+          <h1 className="text-[26px] leading-tight text-[#011A4F] mb-1">Tu conteo difiere del inventario</h1>
+          <p className="text-[15px] text-[#34466B] mb-4">Podés seguir trabajando igual. Se le avisará a tu supervisor.</p>
+          <div className="space-y-3">
+            {discrepancias.diffs.map(d => (
+              <div key={d.id || d.bucket} className="border-2 border-[#DDE3EE] border-l-4 border-l-[#E59A1A]">
+                <p className="cond text-[19px] text-[#011A4F] px-4 pt-3">{d.label}</p>
+                <div className="grid grid-cols-2 gap-px bg-[#DDE3EE] mx-4 my-2 border border-[#DDE3EE]">
+                  <div className="bg-white p-2"><p className="cond text-[12px] text-[#5A6886]">Contaste</p><p className="cond text-[26px] text-[#8A4B00] leading-none">{d.fisico}</p></div>
+                  <div className="bg-white p-2"><p className="cond text-[12px] text-[#5A6886]">Inventario</p><p className="cond text-[26px] text-[#011A4F] leading-none">{d.sistema}</p></div>
+                </div>
+                <div className="px-4 pb-3">
+                  <p className="cond text-[13px] text-[#34466B] mb-1">Observación</p>
+                  <TextArea placeholder="Escribí la razón de la diferencia..." rows={2}
+                    value={comentariosPorItem[d.id] || ""} onChange={e => setComentariosPorItem(c => ({ ...c, [d.id]: e.target.value }))} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#DDE3EE] p-4 safe-bottom z-20">
+          <Button className="w-full" onClick={() => { guardarComentariosDiscrepancias(comentariosPorItem).catch(() => {}); setDiscrepancias(null); setCompletado(true); }}>Entendido, continuar</Button>
+        </div>
       </div>
     );
   }
 
+  if (completado) {
+    const online = navigator.onLine;
+    return (
+      <div className="min-h-screen flex flex-col pb-28">
+        {!online && <div className="bg-[#34466B] text-white cond text-[15px] px-5 py-2 safe-top">Sin conexión · se sincroniza al reconectar</div>}
+        <div className="bg-[#011A4F] text-white px-5 pt-10 pb-6">
+          <span className="w-14 h-14 bg-[#1E8A5A] flex items-center justify-center mb-4"><Icon.check width="30" height="30" className="text-white" /></span>
+          <p className="cond text-[32px] leading-none">Check completado</p>
+          <p className="text-[15px] text-[#C9D3E6] mt-2">{formatDateLong()} · {itemsCompletos}/{totalItems} ítems revisados</p>
+        </div>
+        <div className="px-5 pt-5">
+          <div className={cx("border-2 border-l-4 p-4", online ? "border-[#DDE3EE] border-l-[#1E8A5A]" : "border-[#DDE3EE] border-l-[#E59A1A]")}>
+            <p className="cond text-[19px] text-[#011A4F]">{online ? "Jornada iniciada" : "Guardado en el teléfono"}</p>
+            <p className="text-[14px] text-[#34466B]">{online ? "Ya podés empezar a trabajar con los equipos." : "El check se envía solo cuando vuelva la conexión. Podés seguir trabajando."}</p>
+          </div>
+        </div>
+        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#DDE3EE] p-4 safe-bottom z-20">
+          <Button className="w-full" onClick={onDone}>Ir a inicio</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const pasos = [
+    { n: 1, label: "Neumáticos", hechos: stockNeuFilled, total: stockNeuTotal },
+    { n: 2, label: "Llantas", hechos: stockPatioFilled, total: PATIO_FIELDS.length },
+    { n: 3, label: "Herramientas", hechos: toolsFilled, total: catalogo.length }
+  ];
+  const faltan = totalItems - itemsCompletos;
   return (
-    <div className="min-h-screen pb-28 px-5 safe-top">
+    <div className="min-h-screen pb-36">
       {toastNode}
-      {/* Regla 1: header de progreso sin tocar -- mismo componente/markup de
-          siempre, ahora comun a los 3 pasos. */}
-      <div className="sticky top-0 z-30 bg-white px-5 pt-14 pb-3">
-        <p className="text-[14px] text-muted mb-1">{formatDateLong()}</p>
-        <h1 className="text-[30px] font-extrabold leading-none">Hola, {user.nombre}</h1>
-        <p className="text-[14px] text-sub mt-2 mb-4">Para iniciar tenés que completar el check del día — Paso {step} de 3</p>
-        <div className="bg-[#F9FAFB] rounded-[20px] p-5">
-          <div className="flex items-center justify-between mb-2">
-            <span className="font-bold text-[16px]">Progreso del check</span>
-            <span className="text-[13px] font-bold">{itemsCompletos}/{totalItems}</span>
+      <div className="sticky top-0 z-30">
+        <HeaderNavy user={user} paso={`Check del día · Paso ${step} de 3`}>
+          <div className="mt-4">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="cond text-[15px] text-[#C9D3E6]">{itemsCompletos}/{totalItems} ítems revisados</span>
+              <span className="cond text-[15px]">{progress}%</span>
+            </div>
+            <div className="h-2 bg-white/20"><div className="h-full bg-[#0195E8] transition-all" style={{ width: progress + "%" }} /></div>
           </div>
-          <div className="h-2 rounded-full bg-[#E5E7EB] overflow-hidden">
-            <div className="h-full bg-ink transition-all" style={{ width: progress + "%" }} />
-          </div>
+        </HeaderNavy>
+        <div className="flex bg-white border-b-2 border-[#DDE3EE]">
+          {pasos.map(p => (
+            <button key={p.n} type="button" onClick={() => setStep(p.n)}
+              className={cx("flex-1 min-h-[52px] text-[16px] border-b-4 -mb-[2px] flex flex-col items-center justify-center leading-tight", step === p.n ? "border-[#0195E8] text-[#011A4F]" : "border-transparent text-[#7A88A3]")}>
+              <span>{p.label}</span>
+              <span className={cx("text-[12px]", p.hechos === p.total ? "text-[#11734A]" : "")}>{p.hechos}/{p.total}</span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {step === 1 && (
-        <>
-          <PasoStockNeumaticos titulo="Paso 1 · Stock de neumáticos" stockNeu={stockNeu} toggleStockNeu={toggleStockNeu} setStockNeuVal={setStockNeuVal} bodegas={BODEGAS_NEU} />
-          <Button className="w-full mb-4" onClick={() => setStep(2)}>Continuar</Button>
-        </>
-      )}
-
-      {step === 2 && (
-        <>
-          <PasoStockLlantas stockPatio={stockPatio} toggleStockPatio={toggleStockPatio} setStockPatioVal={setStockPatioVal} />
-          <div className="flex gap-3 mb-4">
-            <Button variant="subtle" className="flex-1" onClick={() => setStep(1)}>Volver</Button>
-            <Button className="flex-1" onClick={() => setStep(3)}>Continuar</Button>
+      <div className="px-5">
+        {step === 1 && <PasoStockNeumaticos titulo="Stock de neumáticos" stockNeu={stockNeu} toggleStockNeu={toggleStockNeu} setStockNeuVal={setStockNeuVal} bodegas={BODEGAS_NEU} />}
+        {step === 2 && <PasoStockLlantas stockPatio={stockPatio} toggleStockPatio={toggleStockPatio} setStockPatioVal={setStockPatioVal} />}
+        {step === 3 && (
+          <div className="pt-4">
+            <p className="cond text-[22px] text-[#011A4F] mb-1">Herramientas</p>
+            <p className="text-[14px] text-[#5A6886] mb-3">Marcá el check para confirmar que revisaste la herramienta, aunque tengas 0.</p>
+            <Acordeon titulo="Herramientas del catálogo" hechos={toolsFilled} total={catalogo.length}>
+              {catalogo.map(t => tools[t] && (
+                <ItemConteo key={t} checked={tools[t].checked} onToggle={() => toggleTool(t)} label={t} value={tools[t].cantidad} onChange={v => setToolQty(t, v)} />
+              ))}
+            </Acordeon>
+            {toolsExtra.length > 0 && (
+              <Acordeon titulo="Herramientas extra" hechos={toolsExtra.filter(x => x.nombre.trim()).length} total={toolsExtra.length}>
+                {toolsExtra.map(x => (
+                  <div key={x.id} className="flex items-center gap-2 px-3 py-2 bg-white">
+                    <TextInput placeholder="Nombre" value={x.nombre} onChange={e => actualizarHerramientaExtra(x.id, "nombre", e.target.value)} className="!h-12 flex-1 min-w-0" />
+                    <Stepper value={x.cantidad} onChange={v => actualizarHerramientaExtra(x.id, "cantidad", v)} />
+                    <button type="button" onClick={() => quitarHerramientaExtra(x.id)} aria-label="Quitar" className="w-12 h-12 flex items-center justify-center shrink-0 text-[#B42318]"><Icon.trash width="18" height="18" /></button>
+                  </div>
+                ))}
+              </Acordeon>
+            )}
+            <button type="button" onClick={agregarHerramientaExtra} className="w-full min-h-[52px] border-2 border-dashed border-[#0253B0] text-[17px] text-[#0253B0] mb-4">+ Agregar herramienta extra</button>
           </div>
-        </>
-      )}
+        )}
+      </div>
 
-      {step === 3 && (
-        <div className="px-0 pt-4">
-          <p className="font-bold text-[15px] mb-2">Paso 3 · Checklist de herramientas</p>
-          <p className="text-[12.5px] text-muted mb-3">Marcá el check para confirmar que revisaste la herramienta, aunque tengas 0.</p>
-          <div className="space-y-2 mb-4">
-            {catalogo.map(t => tools[t] && (
-              <div key={t} className={cx("bg-white rounded-2xl border shadow-card px-4 py-3 flex items-center gap-3", tools[t].checked ? "border-bd" : "border-[#F59E0B]")}>
-                <button type="button" onClick={() => toggleTool(t)} className={cx("w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border", tools[t].checked ? "bg-ink border-ink" : "bg-white border-[#D1D5DB]")}>
-                  {tools[t].checked && <Icon.check width="15" height="15" className="text-white" />}
-                </button>
-                <span className="text-[14px] font-semibold text-[#1F2937] flex-1">{t}</span>
-                <Stepper value={tools[t].cantidad} onChange={v => setToolQty(t, v)} />
-              </div>
-            ))}
-          </div>
-
-          <p className="font-bold text-[15px] mb-2">Herramientas extra</p>
-          <div className="space-y-2 mb-2">
-            {toolsExtra.map(x => (
-              <div key={x.id} className="bg-white rounded-2xl border border-bd shadow-card px-4 py-3 flex items-center gap-2">
-                <TextInput placeholder="Nombre" value={x.nombre} onChange={e => actualizarHerramientaExtra(x.id, "nombre", e.target.value)} className="h-11 flex-1" />
-                <Stepper value={x.cantidad} onChange={v => actualizarHerramientaExtra(x.id, "cantidad", v)} />
-                <button type="button" onClick={() => quitarHerramientaExtra(x.id)} className="w-9 h-9 rounded-lg bg-[#FEE2E2] flex items-center justify-center shrink-0"><Icon.trash width="15" height="15" className="text-[#B91C1C]" /></button>
-              </div>
-            ))}
-          </div>
-          <button type="button" onClick={agregarHerramientaExtra} className="w-full h-11 rounded-2xl border border-dashed border-bdstrong text-[13.5px] font-bold text-muted mb-6">+ Agregar Herramienta Extra</button>
-
-          <div className="flex gap-3 mb-4">
-            <Button variant="subtle" className="flex-1" onClick={() => setStep(2)}>Volver</Button>
-          </div>
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#DDE3EE] p-4 safe-bottom z-20">
+        {faltan > 0 && <p className="text-center text-[14px] text-[#8A4B00] mb-2">Faltan {faltan} ítem{faltan !== 1 ? "s" : ""} por revisar</p>}
+        <div className="flex gap-3">
+          {step > 1 && <Button variant="subtle" className="w-28" onClick={() => setStep(step - 1)}>Volver</Button>}
+          {step < 3
+            ? <Button className="flex-1" onClick={() => setStep(step + 1)}>Continuar</Button>
+            : <Button className="flex-1" disabled={!complete || saving} onClick={continuar}>{saving ? <span className="spinner" /> : "Finalizar e iniciar jornada"}</Button>}
         </div>
-      )}
-
-      {step === 3 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-bd p-4 safe-bottom">
-          <Button className="w-full" disabled={!complete || saving} onClick={continuar}>
-            {saving ? <span className="spinner" /> : "Finalizar e Iniciar Jornada"}
-          </Button>
-          {!complete && <p className="text-center text-[12px] text-muted mt-2">Completá el conteo de neumáticos, llantas y confirmá las {catalogo.length} herramientas</p>}
-        </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -729,21 +802,32 @@ function CheckDiario({ user, clienteId, onDone, cfg }) {
 // se divide en bases: hay que elegir en cual se trabaja. Se puede cambiar
 // despues sin salir de la app con el selector de arriba a la derecha
 // (BaseSwitcher) de la pantalla de Equipos.
-function SeleccionBase({ bases, onConfirm }) {
+function SeleccionBase({ user, bases, onConfirm }) {
+  const [sel, setSel] = useState(bases.length === 1 ? bases[0].id : null);
   return (
-    <div className="min-h-screen flex flex-col px-6 pt-16 safe-top">
-      <p className="text-[14px] text-muted mb-2">Antes de comenzar</p>
-      <h1 className="text-[28px] font-extrabold leading-tight mb-8">¿En qué base vas a trabajar?</h1>
-      <div className="space-y-3 mb-8">
-        {bases.map(b => (
-          <button key={b.id} type="button" onClick={() => onConfirm(b.id)}
-            className="w-full text-left bg-white rounded-card shadow-card border border-bd p-5 flex items-center gap-3 active:scale-[0.99] transition">
-            <div className="w-12 h-12 rounded-2xl bg-[#F3F4F6] flex items-center justify-center shrink-0 text-[22px]">📍</div>
-            <p className="font-extrabold text-[16px] flex-1">{b.nombre}</p>
-          </button>
-        ))}
-        {!bases.length && <p className="text-center text-muted py-10 text-sm">Esta empresa todavía no tiene bases cargadas. Avisale al administrador.</p>}
+    <div className="min-h-screen flex flex-col pb-28">
+      <HeaderNavy user={user} paso="Paso 2 de 2 · Base" />
+      <div className="px-5 pt-5">
+        <h1 className="text-[28px] leading-tight text-[#011A4F] mb-1">¿En qué base vas a trabajar?</h1>
+        <p className="text-[15px] text-[#34466B] mb-5">Podés cambiarla después desde Inicio.</p>
+        {bases.length > 0 ? (
+          <div className="border-2 border-[#DDE3EE] divide-y-2 divide-[#DDE3EE]">
+            {bases.map(b => (
+              <FilaSeleccion key={b.id} activa={sel === b.id} onClick={() => setSel(b.id)} titulo={b.nombre} sub="Base de operación" />
+            ))}
+          </div>
+        ) : (
+          <div className="border-2 border-dashed border-[#C9D3E6] bg-[#F2F5FA] p-6 text-center">
+            <p className="cond text-[20px] text-[#011A4F] mb-1">Sin bases cargadas</p>
+            <p className="text-[14px] text-[#34466B]">Esta empresa todavía no tiene bases. Avisale al administrador.</p>
+          </div>
+        )}
       </div>
+      {bases.length > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#DDE3EE] p-4 safe-bottom z-20">
+          <Button className="w-full" disabled={!sel} onClick={() => onConfirm(sel)}>Confirmar base</Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -752,19 +836,18 @@ function BaseSwitcher({ bases, baseId, onChange }) {
   const actual = bases.find(b => b.id === baseId);
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen(o => !o)} className="flex items-center gap-1.5 bg-[#F3F4F6] rounded-full pl-3 pr-2.5 h-10 text-[13px] font-bold">
-        <span>📍</span>
-        <span className="max-w-[110px] truncate">{actual ? actual.nombre : "Base"}</span>
+      <button type="button" onClick={() => setOpen(o => !o)} className="flex items-center gap-1.5 border-2 border-white/30 text-white pl-3 pr-2.5 h-11 text-[15px]">
+        <span className="text-white/70 text-[12px]">Base</span>
+        <span className="max-w-[120px] truncate">{actual ? actual.nombre : "Elegir"}</span>
         <Icon.back width="12" height="12" style={{ transform: "rotate(-90deg)" }} />
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-bd shadow-card z-50 overflow-hidden">
+          <div className="absolute right-0 top-full mt-1 w-60 bg-white border-2 border-[#DDE3EE] z-50">
             {bases.map(b => (
               <button key={b.id} type="button" onClick={() => { setOpen(false); if (b.id !== baseId) onChange(b.id); }}
-                className={cx("w-full text-left px-4 py-3 text-[14px] font-semibold flex items-center gap-2", b.id === baseId ? "bg-[#F3F4F6]" : "")}>
-                <span className={cx("w-3.5 h-3.5 rounded-full border-2", b.id === baseId ? "border-ink bg-ink" : "border-[#D1D5DB]")} />
+                className={cx("w-full text-left px-4 min-h-[48px] text-[16px] flex items-center gap-2 text-[#011A4F] border-l-4", b.id === baseId ? "bg-[#E4EBF6] border-[#0195E8]" : "border-transparent")}>
                 {b.nombre}
               </button>
             ))}
@@ -803,7 +886,11 @@ function SeleccionEquipo({ clienteId, cfg, onPick, baseCtl }) {
   const estadoDe = (eq) => equipoAuditEstado(estadosByEquipo[eq.id_equipo], cfg.meses_vencimiento_auditoria, !!pendientesByEquipo[eq.id_equipo]);
 
   const usaBases = !!(baseCtl && baseCtl.usaBases);
-  const filtered = (usaBases ? equiposDeBase(equipos, baseCtl.baseId) : equipos).filter(eq => {
+  const pendientesSync = useQueueCount();
+  const deBase = usaBases ? equiposDeBase(equipos, baseCtl.baseId) : equipos;
+  const conteo = {};
+  deBase.forEach(eq => { const e = estadoDe(eq); conteo[e] = (conteo[e] || 0) + 1; });
+  const filtered = deBase.filter(eq => {
     const estado = estadoDe(eq);
     if (filter !== "todos" && filter !== estado) return false;
     if (search) {
@@ -812,38 +899,52 @@ function SeleccionEquipo({ clienteId, cfg, onPick, baseCtl }) {
     }
     return true;
   });
+  // Diseño 2A: linea de color a la izquierda de cada equipo segun su estado
+  const LINEA = { green: "#1E8A5A", amber: "#E59A1A", blue: "#0253B0", orange: "#E59A1A", red: "#D92D20", gray: "#C9D3E6" };
 
   return (
-    <div className="min-h-screen pb-24 px-5 pt-14 safe-top">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-[30px] font-extrabold">Equipos</h1>
-        {usaBases
-          ? <BaseSwitcher bases={baseCtl.bases} baseId={baseCtl.baseId} onChange={baseCtl.onChange} />
-          : <div className="w-10 h-10 rounded-full bg-[#F3F4F6] flex items-center justify-center"><Icon.search width="18" height="18" /></div>}
+    <div className="min-h-screen pb-24">
+      <div className="bg-[#011A4F] text-white px-5 pt-10 pb-4 safe-top">
+        <div className="flex items-center justify-between gap-2">
+          {usaBases ? <BaseSwitcher bases={baseCtl.bases} baseId={baseCtl.baseId} onChange={baseCtl.onChange} /> : <span className="cond text-[15px] text-[#C9D3E6]">{formatDateLong()}</span>}
+          {pendientesSync > 0 && <span className="cond text-[14px] px-2 py-1 bg-[#FDEFD3] text-[#8A4B00]">{pendientesSync} por sincronizar</span>}
+        </div>
+        <h1 className="text-[34px] leading-none mt-4">Equipos</h1>
       </div>
-      <TextInput placeholder="Buscar por patente o número interno" value={search} onChange={e => setSearch(e.target.value)} className="mb-4" />
-      <div className="flex gap-2 mb-5 overflow-x-auto">
-        {/* Requerimiento: 6 Estados Estrictos de Auditoria */}
-        {[["todos", "Todos"], ["abierta", "Aud. Abierta"], ["no_trabajada", "Aud. NO Trabajada"], ["al_dia", "Al día"], ["pendientes", "Tareas Pendientes"], ["vencida", "Aud. Vencida"], ["sin_auditoria", "Sin Auditoría"]].map(([k, l]) => (
-          <button key={k} onClick={() => setFilter(k)} className={cx("px-4 py-2 rounded-full text-[13px] font-bold whitespace-nowrap", filter === k ? "bg-ink text-white" : "bg-[#F3F4F6] text-[#374151]")}>{l}</button>
-        ))}
-      </div>
-      {loading && <div className="flex justify-center py-10"><span className="spinner" /></div>}
-      <div className="space-y-3">
-        {filtered.map(eq => {
-          const estado = estadoDe(eq);
-          return (
-            <button key={eq.id_equipo} onClick={() => onPick(eq)} className="w-full text-left bg-white rounded-[20px] border border-bd shadow-card p-4 flex items-center gap-3">
-              <div className="w-[52px] h-[52px] rounded-2xl bg-[#F3F4F6] flex items-center justify-center shrink-0"><Icon.truck width="26" height="26" /></div>
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-[15.5px] truncate">{eq.numero_interno ? `${eq.numero_interno} · ` : ""}{eq.patente}</p>
-                <p className="text-[12.5px] text-muted truncate">{eq.tipo === "SEMI" ? "Semirremolque" : `Tracto ${eq.configuracion_ejes || ""}`} · {eq.modelo || ""}{usaBases && !eq.base_id ? " · Sin base" : ""}</p>
-              </div>
-              <Badge color={equipoAuditColor(estado)}>{equipoAuditIcono(estado)} {equipoAuditLabel(estado)}</Badge>
-            </button>
-          );
-        })}
-        {!loading && filtered.length === 0 && <p className="text-center text-muted py-10 text-sm">No hay equipos que coincidan.</p>}
+      <div className="px-5 pt-4">
+        <div className="relative mb-3">
+          <Icon.search width="20" height="20" className="absolute left-4 top-1/2 -translate-y-1/2 text-[#5A6886]" />
+          <input placeholder="Buscar patente o número interno" value={search} onChange={e => setSearch(e.target.value)}
+            className="w-full h-[52px] pl-12 pr-4 border-2 border-[#C9D3E6] bg-white text-[16px] focus:outline-none focus:border-[#0195E8] placeholder:text-[#7A88A3]" />
+        </div>
+        <div className="flex gap-2 mb-4 overflow-x-auto -mx-5 px-5 pb-1">
+          {/* Requerimiento: 6 Estados Estrictos de Auditoria */}
+          {[["todos", "Todos"], ["abierta", "Aud. abierta"], ["no_trabajada", "No trabajada"], ["al_dia", "Al día"], ["pendientes", "Pendientes"], ["vencida", "Vencida"], ["sin_auditoria", "Sin auditoría"]].map(([k, l]) => {
+            const n = k === "todos" ? deBase.length : (conteo[k] || 0);
+            return (
+              <button key={k} onClick={() => setFilter(k)} className={cx("h-11 px-3 text-[15px] whitespace-nowrap border-2 flex items-center gap-1.5", filter === k ? "bg-[#011A4F] border-[#011A4F] text-white" : "bg-white border-[#C9D3E6] text-[#34466B]")}>
+                {l}<span className={cx("min-w-[22px] h-[22px] px-1 rounded-full text-[12px] flex items-center justify-center", filter === k ? "bg-[#0195E8] text-white" : "bg-[#F2F5FA] text-[#34466B]")}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+        {loading && <div className="flex justify-center py-10"><span className="spinner" /></div>}
+        <div className="space-y-2">
+          {filtered.map(eq => {
+            const estado = estadoDe(eq);
+            const color = equipoAuditColor(estado);
+            return (
+              <button key={eq.id_equipo} onClick={() => onPick(eq)} className="w-full text-left normal-case bg-white border-2 border-[#DDE3EE] min-h-[72px] px-4 py-3 flex items-center gap-3" style={{ borderLeft: `6px solid ${LINEA[color] || LINEA.gray}` }}>
+                <div className="flex-1 min-w-0">
+                  <p className="cond text-[22px] text-[#011A4F] leading-tight truncate">{eq.numero_interno ? `${eq.numero_interno} · ` : ""}{eq.patente}</p>
+                  <p className="text-[14px] text-[#5A6886] truncate" style={{ fontFamily: "Barlow" }}>{eq.tipo === "SEMI" ? "Semirremolque" : `Tracto ${eq.configuracion_ejes || ""}`} · {eq.modelo || ""}{usaBases && !eq.base_id ? " · Sin base" : ""}</p>
+                </div>
+                <Badge color={color}>{equipoAuditLabel(estado)}</Badge>
+              </button>
+            );
+          })}
+          {!loading && filtered.length === 0 && <p className="text-center text-[#5A6886] py-10 text-[15px]">No hay equipos que coincidan.</p>}
+        </div>
       </div>
     </div>
   );
@@ -864,20 +965,26 @@ function AccionEquipo({ equipo, estadoInfo, onClose, onAuditoria, onContinuarCam
   return (
     <Modal title={`${equipo.numero_interno || ""} · ${equipo.patente}`} onClose={onClose}>
       <div className="space-y-3">
+        <div className={cx("border-2 border-[#DDE3EE] border-l-4 px-4 py-3", esValida ? "border-l-[#1E8A5A]" : estadoInfo && estadoInfo.vencida ? "border-l-[#D92D20]" : "border-l-[#C9D3E6]")}>
+          <p className="cond text-[13px] text-[#5A6886]">Estado de auditoría</p>
+          <p className="cond text-[20px] text-[#011A4F] leading-tight">
+            {esValida ? `Realizada hace ${horasTexto} hora${horasTexto !== 1 ? "s" : ""}` : estadoInfo && estadoInfo.enProcesoHoy ? "Hoja de cambio en curso" : estadoInfo && estadoInfo.estadoAud ? equipoAuditLabel(estadoInfo.estadoAud) : "Sin auditoría vigente"}
+          </p>
+          {esValida && <p className="text-[14px] text-[#34466B]">Válida por 2 días</p>}
+        </div>
         {tareasPendientes > 0 && !(estadoInfo && estadoInfo.enProcesoHoy) && (
-          <div className="bg-[#FEF3C7] rounded-xl px-3 py-2.5">
-            <p className="text-[13px] font-bold text-[#92400E]">🟡 {tareasPendientes} tarea{tareasPendientes !== 1 ? "s" : ""} pendiente{tareasPendientes !== 1 ? "s" : ""}</p>
-            <p className="text-[12px] text-[#92400E] mt-0.5">Se van a cargar en la Hoja de Cambio después de completar la Auditoría.</p>
+          <div className="bg-[#FDEFD3] border-l-4 border-[#E59A1A] px-4 py-3">
+            <p className="cond text-[18px] text-[#8A4B00]">{tareasPendientes} tarea{tareasPendientes !== 1 ? "s" : ""} pendiente{tareasPendientes !== 1 ? "s" : ""}</p>
+            <p className="text-[14px] text-[#8A4B00]">Se van a cargar en la Hoja de Cambio después de completar la Auditoría.</p>
           </div>
         )}
         {esValida ? (
           <>
-            <p className="text-[12px] text-muted -mb-1">Auditoría realizada hace {horasTexto} hora{horasTexto !== 1 ? "s" : ""} (Válida por 2 días)</p>
             <Button className="w-full" onClick={onIrDirectoHC}><Icon.swap width="20" height="20" /> Ir a Hoja de Cambio</Button>
-            <Button variant="subtle" className="w-full" onClick={onVerEditarAuditoria}><Icon.audit width="20" height="20" /> Ver / Editar Auditoría</Button>
+            <Button variant="subtle" className="w-full" onClick={onVerEditarAuditoria}><Icon.audit width="20" height="20" /> Ver o editar auditoría</Button>
           </>
         ) : (
-          <Button className="w-full" variant={estadoInfo && estadoInfo.vencida ? "danger" : "primary"} onClick={onAuditoria}><Icon.audit width="20" height="20" /> Auditoría</Button>
+          <Button className="w-full" variant={estadoInfo && estadoInfo.vencida ? "danger" : "primary"} onClick={onAuditoria}><Icon.audit width="20" height="20" /> Iniciar auditoría</Button>
         )}
         {/* Bug reportado: con esValida (48hs) el boton "Ir a Hoja de Cambio"
             ya cubre exactamente el mismo caso que "Continuar hoja de cambio"
@@ -3617,7 +3724,7 @@ function MecanicoApp({ user }) {
   // de seguir (check diario y equipos).
   const usaBases = !!(baseInfo && baseInfo.usaBases);
   if (usaBases && !baseId) {
-    return <SeleccionBase bases={baseInfo.bases} onConfirm={elegirBase} />;
+    return <SeleccionBase user={user} bases={baseInfo.bases} onConfirm={elegirBase} />;
   }
   const baseCtl = usaBases ? { usaBases: true, bases: baseInfo.bases, baseId, onChange: elegirBase } : null;
   if (!checkDone) {
@@ -3637,10 +3744,11 @@ function MecanicoApp({ user }) {
     body = (
       <>
         <SeleccionEquipo clienteId={clienteId} cfg={cfg} baseCtl={baseCtl} onPick={async (eq) => {
-          let vencida = false, enProcesoHoy = false, validez48h = null;
+          let vencida = false, enProcesoHoy = false, validez48h = null, estadoAud = null;
           try {
             const info = await db.fetchEstadoAuditoriaEquipo(eq.id_equipo);
             const estado = equipoAuditEstado(info, cfg.meses_vencimiento_auditoria);
+            estadoAud = estado;
             vencida = estado === "vencida" || estado === "sin_auditoria" || estado === "no_trabajada";
           } catch (e) { console.error(e); }
           try {
@@ -3648,7 +3756,7 @@ function MecanicoApp({ user }) {
             enProcesoHoy = !!receta;
           } catch (e) { console.error(e); }
           try { validez48h = await db.verificarValidezAuditoria(eq.id_equipo); } catch (e) { console.error(e); }
-          setFlow({ stage: "accion", equipo: eq, estadoInfo: { vencida, enProcesoHoy, validez48h } });
+          setFlow({ stage: "accion", equipo: eq, estadoInfo: { vencida, enProcesoHoy, validez48h, estadoAud } });
         }} />
         <AccionEquipo equipo={flow.equipo} estadoInfo={flow.estadoInfo} onClose={() => setFlow(null)}
           onAuditoria={() => { db.registrarEventoSesion(clienteId, flow.equipo.id_equipo, user.id, "AUDITORIA_INICIADA", { equipoLabel: flow.equipo.patente, mecanicoNombre: user.nombre }).catch(e => console.error(e)); setFlow({ stage: "auditoria", equipo: flow.equipo }); }}
@@ -3792,10 +3900,11 @@ function MecanicoApp({ user }) {
     body = <PerfilScreen user={user} />;
   } else {
     body = <SeleccionEquipo clienteId={clienteId} cfg={cfg} baseCtl={baseCtl} onPick={async (eq) => {
-      let vencida = false, enProcesoHoy = false, tareasPendientes = 0, validez48h = null;
+      let vencida = false, enProcesoHoy = false, tareasPendientes = 0, validez48h = null, estadoAud = null;
       try {
         const info = await db.fetchEstadoAuditoriaEquipo(eq.id_equipo);
         const estado = equipoAuditEstado(info, cfg.meses_vencimiento_auditoria);
+        estadoAud = estado;
         vencida = estado === "vencida" || estado === "sin_auditoria" || estado === "no_trabajada";
       } catch (e) { console.error(e); }
       try {
@@ -3812,7 +3921,7 @@ function MecanicoApp({ user }) {
       } catch (e) { console.error(e); }
       // Requerimiento: Validez de Auditoria por 48hs (ver AccionEquipo).
       try { validez48h = await db.verificarValidezAuditoria(eq.id_equipo); } catch (e) { console.error(e); }
-      setFlow({ stage: "accion", equipo: eq, estadoInfo: { vencida, enProcesoHoy, tareasPendientes, validez48h } });
+      setFlow({ stage: "accion", equipo: eq, estadoInfo: { vencida, enProcesoHoy, tareasPendientes, validez48h, estadoAud } });
     }} />;
   }
 
