@@ -346,33 +346,41 @@ function Login({ onLogin }) {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Diseño 2A: el aguila saludando aparece SOLO aca, en el inicio de sesion */}
-      <div className="bg-[#011A4F] text-white px-6 pt-10 pb-6 safe-top flex flex-col items-center text-center border-b-4 border-[#0195E8]">
-        <img src="icons/aguila-saludo.png" alt="" className="w-40 h-40 object-contain" />
-        <img src="icons/mosa-logo-blanco.png" alt="MOSA" className="h-12 object-contain mt-2" />
-        <p className="cond text-[17px] tracking-wider text-[#C9D3E6] mt-3">Gestión de neumáticos de flota</p>
+      {/* Diseño 2A (pantalla 01): el aguila saludando aparece SOLO aca */}
+      <div className="relative bg-[#011A4F] text-white h-[420px] shrink-0 overflow-hidden safe-top">
+        <div className="relative z-10 px-6 pt-[72px] flex flex-col gap-[22px]">
+          <img src="icons/mosa-logo-blanco.png" alt="MOSA" className="w-[140px] h-auto object-contain object-left" />
+          <div className="cond text-[46px] leading-[0.92]">Gestión de<br /><span className="text-[#0195E8]">neumáticos</span><br />de flota</div>
+          <span className="text-[12px] font-semibold tracking-[0.16em] uppercase text-[#C4CEE2]">App del mecánico</span>
+        </div>
+        <img src="icons/aguila-saludo.png" alt="" className="absolute -right-7 -bottom-1.5 w-[230px] h-[230px] object-cover object-top" />
       </div>
 
-      <form onSubmit={submit} className="space-y-4 px-6 pt-6">
-        <Field label="Usuario">
-          <TextInput placeholder="Ingresa tu usuario" value={usuario} onChange={e => setUsuario(e.target.value)} autoCapitalize="none" />
-        </Field>
-        <Field label="Contraseña">
-          <div className="relative">
-            <TextInput type={showPw ? "text" : "password"} placeholder="Ingresa tu contraseña" value={password} onChange={e => setPassword(e.target.value)} />
-            <button type="button" onClick={() => setShowPw(v => !v)} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted">
-              <Icon.eye width="20" height="20" />
+      <form onSubmit={submit} className="flex-1 flex flex-col gap-4 px-5 pt-6">
+        <label className="flex flex-col gap-2">
+          <span className="text-[12px] font-semibold tracking-[0.16em] uppercase text-[#34466B]">Usuario</span>
+          <input value={usuario} onChange={e => setUsuario(e.target.value)} autoCapitalize="none" placeholder="Ingresa tu usuario"
+            className="h-[52px] border border-[#C9D3E6] px-3.5 text-[16px] text-[#011A4F] bg-white outline-none focus:border-2 focus:border-[#0195E8] focus:shadow-[0_0_0_3px_rgba(1,149,232,0.2)]" />
+        </label>
+        <label className="flex flex-col gap-2">
+          <span className="text-[12px] font-semibold tracking-[0.16em] uppercase text-[#34466B]">Contraseña</span>
+          <span className="relative">
+            <input type={showPw ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="Ingresa tu contraseña"
+              className="w-full h-[52px] border border-[#C9D3E6] pl-3.5 pr-14 text-[16px] text-[#011A4F] bg-white outline-none focus:border-2 focus:border-[#0195E8] focus:shadow-[0_0_0_3px_rgba(1,149,232,0.2)]" />
+            <button type="button" onClick={() => setShowPw(v => !v)} className="absolute right-1 top-1/2 -translate-y-1/2 w-12 h-11 flex items-center justify-center text-[#34466B]">
+              <Icon.eye width="24" height="24" />
             </button>
-          </div>
-        </Field>
-        {error && <div className="text-[13px] font-semibold text-[#B91C1C] bg-[#FEE2E2] rounded-xl px-3 py-2">{error}</div>}
-        <Button type="submit" className="w-full mt-2" disabled={loading}>
-          {loading ? <span className="spinner" /> : "Iniciar sesión"}
-        </Button>
+          </span>
+        </label>
+        {error && <div className="text-[14px] font-semibold text-[#B42318] bg-[#FBE4E5] border-l-4 border-[#D92D20] px-3 py-2">{error}</div>}
+        <div className="flex-1" />
+        <div className="flex flex-col items-center gap-3 pb-6">
+          <button type="submit" disabled={loading} className="h-14 w-full bg-[#011A4F] text-white cond text-[19px] tracking-[0.1em] flex items-center justify-center disabled:opacity-60">
+            {loading ? <span className="spinner" /> : "Iniciar sesión"}
+          </button>
+          <span className="text-[15px] font-semibold h-12 flex items-center text-[#011A4F]">Soporte técnico</span>
+        </div>
       </form>
-
-      <div className="flex-1" />
-      <p className="text-[14px] text-[#5A6886] text-center pb-8 px-6">MOSA System · <span className="text-[#0253B0] font-semibold">Soporte técnico</span></p>
     </div>
   );
 }
