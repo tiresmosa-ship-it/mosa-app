@@ -84,6 +84,7 @@
 <div id="root"></div>
 
 <script src="js/supabase.js"></script>
+<script src="js/hoja-compartir.js"></script>
 <script type="text/babel" data-presets="react">
 /* =====================================================================
    MOSA System — kit de UI compartido (JSX). Cargado con Babel en modo
@@ -960,6 +961,20 @@ function SeleccionEquipo({ clienteId, cfg, onPick, baseCtl }) {
   );
 }
 
+function CompartirPostModal({ info, onClose }) {
+  const online = useOnline();
+  return (
+    <Modal title="Compartir con el grupo" onClose={onClose}>
+      <p className="text-[15px] text-[#34466B] mb-4">{info.equipo ? `Equipo ${info.equipo}. ` : ""}Podés mandar la hoja por WhatsApp con el mismo formato del talonario.</p>
+      {!online && <p className="text-[14px] text-[#8A4B00] bg-[#FDEFD3] border-l-4 border-[#E59A1A] px-3 py-2 mb-3">Sin conexión: cuando vuelva la señal, la hoja se arma desde el historial del equipo.</p>}
+      <div className="space-y-3">
+        {info.cambioId && <Button className="w-full" disabled={!online} onClick={() => abrirHojaCompartir("cambio", info.cambioId)}>Compartir hoja de cambio</Button>}
+        {info.auditoriaId && <Button className="w-full" variant={info.cambioId ? "subtle" : "primary"} disabled={!online} onClick={() => abrirHojaCompartir("auditoria", info.auditoriaId)}>Compartir auditoría</Button>}
+        <Button className="w-full" variant="ghost" onClick={onClose}>Ahora no</Button>
+      </div>
+    </Modal>
+  );
+}
 function AccionEquipo({ equipo, estadoInfo, onClose, onAuditoria, onContinuarCambio, onIrDirectoHC, onVerEditarAuditoria }) {
   // Requerimiento 2: las tareas pendientes acumuladas no se cargan directo --
   // solo se avisan aca; el mecanico siempre pasa primero por Auditoria, que
@@ -1004,6 +1019,10 @@ function AccionEquipo({ equipo, estadoInfo, onClose, onAuditoria, onContinuarCam
         {!esValida && estadoInfo && estadoInfo.enProcesoHoy && (
           <Button variant="subtle" className="w-full" onClick={onContinuarCambio}><Icon.swap width="20" height="20" /> Continuar hoja de cambio</Button>
         )}
+        <div className="flex gap-2 pt-1">
+          <Button variant="ghost" className="flex-1 !h-12 !text-[15px]" onClick={() => abrirHojaCompartirUltima("auditoria", equipo.id_equipo)}>Compartir última auditoría</Button>
+          <Button variant="ghost" className="flex-1 !h-12 !text-[15px]" onClick={() => abrirHojaCompartirUltima("cambio", equipo.id_equipo)}>Compartir última hoja de cambio</Button>
+        </div>
       </div>
     </Modal>
   );
@@ -2464,7 +2483,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
     syncQueue();
     db.registrarEventoSesion(clienteId, equipo.id_equipo, user.id, "HOJA_CAMBIO_FINALIZADA", { cambioId: cambio_id, equipoLabel: equipo.patente, mecanicoNombre: user.nombre }).catch(e => console.error(e));
     setSaving(false);
-    onFinish();
+    onFinish(cambio_id);
   }
 
   // Instructivo pendiente: elegir usar el existente (carga el checklist) o abrir limpia.
@@ -3561,6 +3580,7 @@ function MecanicoApp({ user }) {
   }, [clienteId]);
   const [tab, setTab] = useState("inicio");
   const [flow, setFlow] = useState(null);
+  const [compartirPost, setCompartirPost] = useState(null); // {auditoriaId, cambioId, equipo}: ofrece compartir al terminar
   const [pushToast, toastNode] = useToasts();
   const alertasNoLeidas = useAlertasNoLeidas(clienteId, user.id);
   // Bloqueo tras cerrar jornada: solo se levanta con un login nuevo (MecanicoGate
@@ -3906,7 +3926,7 @@ function MecanicoApp({ user }) {
           // directo a Hoja de Cambio, ya que el mecanico decidio continuar.
           db.registrarEventoSesion(clienteId, flow.equipo.id_equipo, user.id, "EN_RECOMENDACIONES", { auditoriaId: res.auditoriaId, equipoLabel: flow.equipo.patente, mecanicoNombre: user.nombre }).catch(e => console.error(e));
           db.registrarEventoSesion(clienteId, flow.equipo.id_equipo, user.id, "HOJA_CAMBIO_EN_PROCESO", { auditoriaId: res.auditoriaId, equipoLabel: flow.equipo.patente, mecanicoNombre: user.nombre }).catch(e => console.error(e));
-          setFlow({ stage: "cambio", equipo: flow.equipo, axleCfg: flow.axleCfg, posData: flow.posData, checklist: flow.checklist, kmInicial: flow.km, recetaIdInicial: res.recetaId, discrepanciasNeumaticos: flow.discrepanciasNeumaticos, recsInfo: flow.recsInfo });
+          setFlow({ stage: "cambio", equipo: flow.equipo, axleCfg: flow.axleCfg, posData: flow.posData, checklist: flow.checklist, kmInicial: flow.km, recetaIdInicial: res.recetaId, auditoriaId: res.auditoriaId, discrepanciasNeumaticos: flow.discrepanciasNeumaticos, recsInfo: flow.recsInfo });
         }}
         onCerrar={async () => {
           const res = await construirYGuardarAuditoria({ user, clienteId, equipo: flow.equipo, cfg, posData: flow.posData, axleCfg: flow.axleCfg, km: flow.km, checklist: flow.checklist, recsInfo: flow.recsInfo, discrepanciasNeumaticos: flow.discrepanciasNeumaticos, recetaEstado: "pendiente" });
@@ -3914,6 +3934,7 @@ function MecanicoApp({ user }) {
           if (navigator.onLine) pushToast(n > 0 ? `✓ Auditoría guardada · ${n} alerta${n !== 1 ? "s" : ""} generada${n !== 1 ? "s" : ""}` : "✓ Auditoría guardada");
           else pushToast("📋 Guardado localmente — se sincronizará al reconectar", "amber");
           db.registrarEventoSesion(clienteId, flow.equipo.id_equipo, user.id, "EN_RECOMENDACIONES", { auditoriaId: res.auditoriaId, equipoLabel: flow.equipo.patente, mecanicoNombre: user.nombre }).catch(e => console.error(e));
+          setCompartirPost({ auditoriaId: res.auditoriaId, cambioId: null, equipo: flow.equipo.patente });
           setFlow(null);
         }} />
       {flow.resumenInstructivo && (
@@ -3927,7 +3948,7 @@ function MecanicoApp({ user }) {
         posDataInicial={flow.posData} checklistInicial={flow.checklist} kmInicial={flow.kmInicial}
         recetaIdInicial={flow.recetaIdInicial} pendiente={flow.pendiente} discrepanciasNeumaticosInicial={flow.discrepanciasNeumaticos}
         recsInfo={flow.recsInfo}
-        onCancel={() => setFlow(null)} onFinish={() => setFlow(null)} />
+        onCancel={() => setFlow(null)} onFinish={(cambioId) => { setCompartirPost({ auditoriaId: flow.auditoriaId || null, cambioId: cambioId || null, equipo: flow.equipo.patente }); setFlow(null); }} />
     );
   } else if (tab === "cierre") {
     body = <CierreDelDia user={user} clienteId={clienteId} onCerrado={() => setJornadaCerrada(true)} cfg={cfg} />;
@@ -3970,6 +3991,7 @@ function MecanicoApp({ user }) {
       <SyncStatusToast />
       {toastNode}
       {body}
+      {compartirPost && <CompartirPostModal info={compartirPost} onClose={() => setCompartirPost(null)} />}
       {showBottomNav && <BottomNav view={tab} setView={(t) => { setTab(t); setFlow(null); }} disabledExcept={jornadaCerrada ? ["alertas", "perfil"] : null} alertasNoLeidas={alertasNoLeidas} />}
       {horasExtrasInfo && (
         <Modal title="⏰ Horas extras" onClose={() => setHorasExtrasInfo(null)}>
