@@ -3616,6 +3616,33 @@ function MecanicoApp({ user }) {
   const [jornadaCerrada, setJornadaCerrada] = useState(() => {
     return localStorage.getItem("jornada_cerrada_hoy_fecha") === (todayISO() + "|" + user.id);
   });
+  // Bug 01/12 (Julian): la marca local "jornada cerrada hoy" nunca se borraba,
+  // asi que despues de un desbloqueo del Admin (turno nuevo en cierre_dia) la
+  // tablet seguia bloqueada todo el dia. Mientras este marcada, se consulta al
+  // servidor cada 30 s; si el Admin abrio un turno nuevo, se borra la marca y se vuelve
+  // a index.html para que el arbol de decision pida el check del turno nuevo.
+  useEffect(() => {
+    if (!jornadaCerrada) return;
+    let cancel = false;
+    async function verificar() {
+      try {
+        // Desbloqueo = el turno mas reciente de hoy esta abierto y hay otro
+        // turno de hoy ya cerrado antes (asi un cierre que todavia no se
+        // sincronizo no desbloquea por error).
+        const { data } = await sb.from("cierre_dia").select("cerrado,creado_en")
+          .eq("mecanico_id", user.id).eq("fecha", todayISO()).order("creado_en", { ascending: false }).limit(5);
+        const turnos = data || [];
+        const desbloqueado = turnos.length >= 2 && !turnos[0].cerrado && turnos.slice(1).some(t => t.cerrado);
+        if (cancel || !desbloqueado) return;
+        localStorage.removeItem("jornada_cerrada_hoy_fecha");
+        localStorage.removeItem(LS.turno);
+        location.replace("index.html");
+      } catch (e) { /* sin conexion: se reintenta */ }
+    }
+    verificar();
+    const t = setInterval(verificar, 30000);
+    return () => { cancel = true; clearInterval(t); };
+  }, [jornadaCerrada]);
   const [horasExtrasInfo, setHorasExtrasInfo] = useState(null);
 
   // MEJ cierre-2: alerta de horas extras. Se dispara una sola vez (localStorage
