@@ -52,6 +52,7 @@
 <div id="root"></div>
 
 <script src="js/supabase.js"></script>
+<script src="js/hoja-compartir.js"></script>
 <script type="text/babel" data-presets="react">
 /* =====================================================================
    MOSA System — kit de UI compartido (JSX). Cargado con Babel en modo
@@ -2088,9 +2089,14 @@ function HistorialEventoCard({ item, equipo, expandido, onToggle }) {
           <p className="font-semibold text-[13.5px]">{HISTORIAL_ICONS[item.tipo_evento]} {item.desc}</p>
           <p className="text-[11.5px] text-muted mt-0.5">{item.fecha ? formatDateLong(item.fecha) : ""}{item.mecanicoNombre ? ` — ${item.mecanicoNombre}` : ""}</p>
         </div>
-        <button onClick={() => onToggle(abierto ? null : item.id)} className="text-[12px] font-bold text-ink px-3 py-1.5 rounded-full bg-[#F3F4F6] shrink-0 whitespace-nowrap">
-          {abierto ? "− Ocultar detalle" : "+ Ver detalle"}
-        </button>
+        <div className="flex flex-col gap-1.5 items-end shrink-0">
+          <button onClick={() => onToggle(abierto ? null : item.id)} className="text-[12px] font-bold text-ink px-3 py-1.5 rounded-full bg-[#F3F4F6] whitespace-nowrap">
+            {abierto ? "− Ocultar detalle" : "+ Ver detalle"}
+          </button>
+          <button onClick={() => abrirHojaCompartir(item.tipo_evento === "auditoria" ? "auditoria" : "cambio", item.evento_id)} className="text-[12px] font-bold text-white px-3 py-1.5 rounded-full bg-ink whitespace-nowrap">
+            Compartir hoja
+          </button>
+        </div>
       </div>
       {abierto && (item.tipo_evento === "auditoria"
         ? <HistorialAuditoriaDetalle item={item} equipo={equipo} />
@@ -6597,6 +6603,8 @@ function OrdenRevisionDetalle({ orden, adminUser, onBack, onCambio }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="subtle" className="h-10 px-4 text-[13.5px]" disabled={!r.equipo} onClick={() => setVerEquipo(true)}>Ver diagrama del equipo</Button>
+          {a.id_auditoria && <Button variant="subtle" className="h-10 px-4 text-[13.5px]" onClick={() => abrirHojaCompartir("auditoria", a.id_auditoria)}>Compartir auditoría</Button>}
+          {hc && hc.cambio && <Button variant="subtle" className="h-10 px-4 text-[13.5px]" onClick={() => abrirHojaCompartir("cambio", hc.cambio.id_cambio)}>Compartir hoja de cambio</Button>}
           {hc && <Button variant="subtle" className="h-10 px-4 text-[13.5px]" onClick={() => { const el = document.getElementById("orden-hc"); el && el.scrollIntoView({ behavior: "smooth" }); }}>Ir a la hoja de cambio</Button>}
         </div>
       </section>
