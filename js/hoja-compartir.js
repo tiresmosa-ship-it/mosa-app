@@ -238,13 +238,15 @@ async function hojaDibujarCambio(d) {
 
 /* ---------- generar / compartir ---------- */
 async function hojaGenerar(tipo, id) {
-  const cv = tipo === "auditoria" ? await hojaDibujarAuditoria(await hojaCargarAuditoria(id))
-    : await hojaDibujarCambio(await hojaCargarCambio(id));
+  const d = tipo === "auditoria" ? await hojaCargarAuditoria(id) : await hojaCargarCambio(id);
+  const cv = tipo === "auditoria" ? await hojaDibujarAuditoria(d) : await hojaDibujarCambio(d);
   const blob = await new Promise(res => cv.toBlob(res, "image/png"));
-  return { cv, blob };
-}
-function hojaNombreArchivo(tipo, cv) {
-  return (tipo === "auditoria" ? "Auditoria" : "Hoja-de-cambio") + "-MOSA-" + new Date().toISOString().slice(0, 10) + ".png";
+  // Nombre del archivo (es lo que aparece en WhatsApp): Hoja-de-cambio-PATENTE-DD-MM
+  const patente = String((d.eq && d.eq.patente) || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  const f = String((tipo === "auditoria" ? d.a.fecha : d.c.fecha) || "").slice(0, 10).split("-");
+  const diaMes = f.length === 3 ? `${f[2]}-${f[1]}` : "";
+  const nombre = [tipo === "auditoria" ? "Auditoria" : "Hoja-de-cambio", patente, diaMes].filter(Boolean).join("-") + ".png";
+  return { cv, blob, nombre };
 }
 
 function abrirHojaCompartir(tipo, id, titulo) {
@@ -264,10 +266,9 @@ function abrirHojaCompartir(tipo, id, titulo) {
   caja.querySelector("[data-x]").onclick = cerrar;
   fondo.addEventListener("click", e => { if (e.target === fondo) cerrar(); });
   const cuerpo = caja.querySelector("[data-body]"), bC = caja.querySelector("[data-comp]"), bD = caja.querySelector("[data-desc]");
-  hojaGenerar(tipo, id).then(({ cv, blob }) => {
+  hojaGenerar(tipo, id).then(({ blob, nombre }) => {
     const url = URL.createObjectURL(blob);
     cuerpo.innerHTML = `<img src="${url}" style="width:100%;height:auto;display:block;border:1px solid #DDE3EE;background:#fff" alt="Hoja">`;
-    const nombre = hojaNombreArchivo(tipo, cv);
     const archivo = new File([blob], nombre, { type: "image/png" });
     const puedeCompartir = !!(navigator.canShare && navigator.canShare({ files: [archivo] }));
     bC.textContent = puedeCompartir ? "Compartir (WhatsApp…)" : "Descargar imagen";
