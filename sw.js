@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "mosa-system-shell-v83";
+﻿const CACHE_NAME = "mosa-system-shell-v84";
 const APP_SHELL = [
   "./",
   "./index.html",
