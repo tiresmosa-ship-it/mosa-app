@@ -2456,6 +2456,51 @@ async function buscarInstructivoPendiente(equipoId) {
 // recalcula el color (status) de cada posicion con evaluarPosicion en vez de
 // dejarlo fijo en "ok" (gris) sin importar si el ultimo valor conocido esta
 // realmente fuera de rango.
+// Los S/N de la ultima auditoria, aplicando lo que se les hizo despues: si
+// salieron o se monto otro en su posicion ya no se muestran, si se rotaron se
+// muestran en la posicion nueva, y la ultima regulacion de PSI pisa la lectura.
+async function completarSinNumero(equipoId, map) {
+  const { data: auds, error } = await sb.from("auditorias").select("id_auditoria,creado_en")
+    .eq("equipo_id", equipoId).order("fecha", { ascending: false }).order("creado_en", { ascending: false }).limit(1);
+  if (error) throw error;
+  if (!auds || !auds.length) return;
+  const aud = auds[0];
+  const { data: posiciones, error: ePos } = await sb.from("auditoria_posiciones").select("posicion,numero_fuego,marca,modelo,psi,milimetros,tipo_desgaste").eq("auditoria_id", aud.id_auditoria);
+  if (ePos) throw ePos;
+  const sinNumero = {};
+  (posiciones || []).forEach(p => {
+    if (p.posicion == null || p.numero_fuego) return;
+    sinNumero[p.posicion] = { posicion: p.posicion, numero_fuego: "", marca: p.marca, modelo: p.modelo, medida: null, psi: p.psi, status: "ok", minMM: p.milimetros, tipo_desgaste: p.tipo_desgaste, alargadera: false, checkpoint: false };
+  });
+  if (!Object.keys(sinNumero).length) return;
+  const { data: cambios, error: eCam } = await sb.from("cambios_neumaticos").select("id_cambio").eq("equipo_id", equipoId);
+  if (eCam) throw eCam;
+  if (cambios && cambios.length) {
+    const { data: movs, error: eMov } = await sb.from("cambio_detalle").select("cambio_id,tipo,posicion,numero_fuego,motivo_salida,creado_en")
+      .in("cambio_id", cambios.map(c => c.id_cambio)).gte("creado_en", aud.creado_en).order("creado_en", { ascending: true });
+    if (eMov) throw eMov;
+    // Las filas de una misma rotacion se insertan juntas (mismo creado_en).
+    const grupos = new Map();
+    (movs || []).forEach(m => {
+      const k = m.cambio_id + "|" + m.creado_en;
+      if (!grupos.has(k)) grupos.set(k, []);
+      grupos.get(k).push(m);
+    });
+    grupos.forEach(filas => {
+      const antes = { ...sinNumero };
+      filas.forEach(m => { delete sinNumero[m.posicion]; });
+      filas.filter(m => m.motivo_salida === "rotacion" && m.tipo === "entra" && !m.numero_fuego).forEach(m => {
+        const origen = filas.find(f => f.tipo === "sale" && !f.numero_fuego && f.posicion !== m.posicion);
+        if (origen && antes[origen.posicion]) sinNumero[m.posicion] = { ...antes[origen.posicion], posicion: m.posicion };
+      });
+    });
+  }
+  const { data: regs, error: eReg } = await sb.from("intervenciones").select("posicion,numero_fuego,psi_nuevo,creado_en")
+    .eq("equipo_id", equipoId).eq("tipo", "regulacion_psi").gte("creado_en", aud.creado_en).order("creado_en", { ascending: true });
+  if (eReg) throw eReg;
+  (regs || []).forEach(r => { if (!r.numero_fuego && r.psi_nuevo != null && sinNumero[r.posicion]) sinNumero[r.posicion].psi = r.psi_nuevo; });
+  Object.entries(sinNumero).forEach(([pos, d]) => { if (!map[pos]) map[pos] = d; });
+}
 async function construirPosDataDesdeEquipo(equipoId, cfg, axleCfg, equipo) {
   // bodega debe ser BODEGA_ESTADOS.EN_EQUIPO para un neumatico realmente
   // montado (asi lo dejan montarNeumatico/actualizarNeumaticoEntra). Filtrar
@@ -2555,6 +2600,10 @@ async function construirPosDataDesdeEquipo(equipoId, cfg, axleCfg, equipo) {
       });
     } catch (e) { console.error("No se pudo completar psi/mm desde cambio_detalle", e); }
   }
+  // Neumaticos sin N° de fuego (S/N): no tienen fila en `neumaticos`, asi que
+  // se toman de la ultima auditoria para que la posicion no figure vacia.
+  try { await completarSinNumero(equipoId, map); }
+  catch (e) { console.error("No se pudieron cargar los neumaticos sin número de fuego", e); }
   if (cfg && axleCfg && equipo) {
     Object.entries(map).forEach(([pos, d]) => {
       const ev = evaluarPosicion(axleCfg, cfg, parseInt(pos, 10), equipo.tipo, { psi: d.psi, mm_borde_izq: d.minMM, mm_centro: d.minMM, mm_borde_der: d.minMM });

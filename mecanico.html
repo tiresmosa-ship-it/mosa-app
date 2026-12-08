@@ -1990,7 +1990,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
           const vigentes = cs.filter(c => idsServidor.has(c.id));
           const idsLocales = new Set(vigentes.map(c => c.id));
           const nuevasRecs = recs.filter(r => !idsLocales.has(r.id)).map(r => ({ id: r.id, texto: r.texto, done: !!r.done, extra: false }));
-          const nuevasExtras = extras.filter(t => !idsLocales.has(t.id)).map(t => ({ id: t.id, texto: t.texto, done: !!t.done, extra: true, origen: t.origen || null, tipo_origen: t.tipo_origen, creado_por: t.creado_por, fecha_origen: t.fecha_origen }));
+          const nuevasExtras = extras.filter(t => !idsLocales.has(t.id)).map(t => ({ id: t.id, texto: t.texto, done: !!t.done, auto: !!t.auto, extra: true, origen: t.origen || null, tipo_origen: t.tipo_origen, creado_por: t.creado_por, fecha_origen: t.fecha_origen }));
           if (vigentes.length === cs.length && !nuevasRecs.length && !nuevasExtras.length) return cs;
           if (nuevasRecs.length || nuevasExtras.length) pushToast("🔔 Nueva tarea agregada al instructivo");
           return dedupeChecklistIds([...vigentes, ...nuevasRecs, ...nuevasExtras]);
@@ -2185,10 +2185,13 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
   // evento puntual). Se actualiza posData al toque y se encola el update.
   function actualizarExtras(pos, cambios) {
     const d = posData[pos];
-    if (!d || !d.numero_fuego) return;
+    if (!d) return;
     setPosData(s => ({ ...s, [pos]: { ...s[pos], ...cambios } }));
-    pushQueue({ id: uuid(), tipo: "cambio_item", clienteId, ts: Date.now(), data: { kind: "extras", cliente_id: clienteId, item: { numero_fuego: d.numero_fuego, ...cambios } } });
-    syncQueue();
+    // Un S/N no tiene fila en inventario donde guardarlo, pero la tarea igual se tacha.
+    if (d.numero_fuego) {
+      pushQueue({ id: uuid(), tipo: "cambio_item", clienteId, ts: Date.now(), data: { kind: "extras", cliente_id: clienteId, item: { numero_fuego: d.numero_fuego, ...cambios } } });
+      syncQueue();
+    }
     if (cambios.checkpoint) cumplirTarea("checkpoint", pos);
     if (cambios.alargadera) cumplirTarea("alargadera", pos);
   }
@@ -2521,7 +2524,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
           const extras = Array.isArray(pa.tareas_extra) ? pa.tareas_extra : (Array.isArray(pendienteDlg.tareas_extra) ? pendienteDlg.tareas_extra : []);
           const cl = dedupeChecklistIds([
             ...recs.map(r => ({ id: r.id || uuid(), texto: r.texto, done: !!r.done, extra: false })),
-            ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, extra: true, origen: t.origen || null }))
+            ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, auto: !!t.auto, extra: true, origen: t.origen || null }))
           ]);
           setChecklist(cl);
           recetaId.current = pendienteDlg.id;
@@ -2697,7 +2700,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
           onRegularPsi={(nuevoPsi) => {
             setConfirmDlg({
               title: "Confirmar regulación de PSI",
-              desc: `Ajustar P${infoPos} (${posData[infoPos].numero_fuego}) a ${nuevoPsi} psi.`,
+              desc: `Ajustar P${infoPos} (${posData[infoPos].numero_fuego || "S/N"}) a ${nuevoPsi} psi.`,
               onConfirm: () => {
                 const ahora = new Date().toISOString();
                 // HC-10: el color del circulo se recalcula al toque (evaluarPosicion),
@@ -2788,7 +2791,7 @@ function TireInfoModal({ pos, data, cfg, equipo, axleCfg, onClose, onRegularPsi,
     <Modal title={`Posición P${pos}`} onClose={onClose}>
       <div className="mb-4">
         <div className="flex items-center gap-2 flex-wrap">
-          <p className="text-[22px] font-extrabold leading-none">{data.numero_fuego}</p>
+          <p className="text-[22px] font-extrabold leading-none">{data.numero_fuego || "S/N"}</p>
           <OrigenNeumaticoBadge numeroFuego={data.numero_fuego} />
         </div>
         {/* Fix 4: desgaste irregular detectado en la ultima auditoria (ya viene
@@ -3841,7 +3844,7 @@ function MecanicoApp({ user }) {
       const extras = Array.isArray(pa.tareas_extra) ? pa.tareas_extra : [];
       const checklist = dedupeChecklistIds([
         ...recs.map(r => ({ id: r.id || uuid(), texto: r.texto, done: !!r.done, extra: false })),
-        ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, extra: true, origen: t.origen || null }))
+        ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, auto: !!t.auto, extra: true, origen: t.origen || null }))
       ]);
       const discrepNeus = Array.isArray(pa.discrepancias_neumaticos) ? pa.discrepancias_neumaticos : [];
       const recsInfoResumen = { recs: recs.map(r => ({ id: r.id, key: r.key, texto: r.texto })) };
@@ -3883,7 +3886,7 @@ function MecanicoApp({ user }) {
         const extras = Array.isArray(pa.tareas_extra) ? pa.tareas_extra : [];
         const cl = dedupeChecklistIds([
           ...recs.map(r => ({ id: r.id || uuid(), texto: r.texto, done: !!r.done, extra: false })),
-          ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, extra: true, origen: t.origen || null }))
+          ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, auto: !!t.auto, extra: true, origen: t.origen || null }))
         ]);
         const discrepNeus = Array.isArray(pa.discrepancias_neumaticos) ? pa.discrepancias_neumaticos : [];
         const recsInfoResumen = { recs: recs.map(r => ({ id: r.id, key: r.key, texto: r.texto })) };
@@ -3958,7 +3961,7 @@ function MecanicoApp({ user }) {
             const extras = Array.isArray(pa.tareas_extra) ? pa.tareas_extra : [];
             const cl = dedupeChecklistIds([
               ...recs.map(r => ({ id: r.id || uuid(), texto: r.texto, done: !!r.done, extra: false })),
-              ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, extra: true, origen: t.origen || null }))
+              ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, auto: !!t.auto, extra: true, origen: t.origen || null }))
             ]);
             const discrepNeus = Array.isArray(pa.discrepancias_neumaticos) ? pa.discrepancias_neumaticos : [];
             const recsInfoResumen = { recs: recs.map(r => ({ id: r.id, key: r.key, texto: r.texto })) };
@@ -3977,7 +3980,7 @@ function MecanicoApp({ user }) {
               const extras = Array.isArray(pa.tareas_extra) ? pa.tareas_extra : [];
               const cl = dedupeChecklistIds([
                 ...recs.map(r => ({ id: r.id || uuid(), texto: r.texto, done: !!r.done, extra: false })),
-                ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, extra: true, origen: t.origen || null }))
+                ...extras.map(t => ({ id: uuid(), texto: t.texto, done: !!t.done, auto: !!t.auto, extra: true, origen: t.origen || null }))
               ]);
               const discrepNeus = Array.isArray(pa.discrepancias_neumaticos) ? pa.discrepancias_neumaticos : [];
               const recsInfoResumen = { recs: recs.map(r => ({ id: r.id, key: r.key, texto: r.texto })) };
