@@ -61,6 +61,7 @@
 
 <script src="js/supabase.js"></script>
 <script src="js/hoja-compartir.js"></script>
+<script src="js/tareas.js"></script>
 <script type="text/babel" data-presets="react">
 /* =====================================================================
    MOSA System — kit de UI compartido (JSX). Cargado con Babel en modo
@@ -1518,7 +1519,6 @@ function PosicionModal({ pos, equipo, cfg, clienteId, axleCfg, existing, auditor
    PANTALLA 5 - INSTRUCTIVO
 ===================================================================== */
 function Instructivo({ equipo, axleCfg, posData, recsInfo, checklist, setChecklist, discrepancias, onContinuar, onCerrar }) {
-  const [nuevaTarea, setNuevaTarea] = useState("");
   // Bug reportado (PXFC67, 26/11): con mala senal guardar tarda varios
   // segundos y cada toque extra en "Continuar"/"Cerrar sin cambios" creaba
   // OTRA auditoria completa. Se bloquean ambos botones hasta que termine
@@ -1543,11 +1543,17 @@ function Instructivo({ equipo, axleCfg, posData, recsInfo, checklist, setCheckli
   const extra = checklist.filter(c => c.extra).length;
   const pct = sistemaTotal ? Math.round((cumplidas / sistemaTotal) * 100) : 100;
 
-  function toggle(id) { setChecklist(cs => cs.map(c => c.id === id ? { ...c, done: !c.done } : c)); }
-  function agregar() {
-    if (!nuevaTarea.trim()) return;
-    setChecklist(cs => [...cs, { id: uuid(), texto: nuevaTarea.trim(), done: false, extra: true }]);
-    setNuevaTarea("");
+  const [avisoTarea, setAvisoTarea] = useState("");
+  function toggle(id) {
+    const t = checklist.find(c => c.id === id);
+    // Una tarea elegida con el selector no se tilda a mano: se tacha sola
+    // cuando la intervencion queda registrada en la hoja de cambio.
+    if (t && t.extra && leerTarea(t.texto)) { setAvisoTarea(`"${t.texto}" se tacha sola cuando la hagas en la hoja de cambio.`); return; }
+    setChecklist(cs => cs.map(c => c.id === id ? { ...c, done: !c.done } : c));
+  }
+  function agregar(texto) {
+    setAvisoTarea("");
+    setChecklist(cs => [...cs, { id: uuid(), texto, done: false, extra: true }]);
   }
 
   return (
@@ -1603,10 +1609,8 @@ function Instructivo({ equipo, axleCfg, posData, recsInfo, checklist, setCheckli
           );
         })}
       </div>
-      <div className="flex gap-2 mb-6">
-        <TextInput placeholder="Agregar tarea personalizada" value={nuevaTarea} onChange={e => setNuevaTarea(e.target.value)} onKeyDown={e => { if (e.key === "Enter") agregar(); }} />
-        <Button variant="subtle" onClick={agregar}>+ Agregar</Button>
-      </div>
+      {avisoTarea && <p className="text-[12.5px] font-bold text-[#92400E] bg-[#FEF3C7] rounded-xl px-3 py-2 mb-3">{avisoTarea}</p>}
+      <div className="mb-6"><SelectorTarea equipo={equipo} onAgregar={agregar} /></div>
 
       {sistemaTotal > 0 && <p className="text-[12.5px] text-muted mb-6">Recomendadas: {sistemaTotal} · Cumplidas: {cumplidas} · Extra agregadas: {extra}</p>}
 
@@ -1994,8 +1998,9 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
       }).subscribe();
     return () => { sb.removeChannel(canal); };
   }, [recetaId.current]);
-  const [nuevaTarea, setNuevaTarea] = useState("");
   const [infoPos, setInfoPos] = useState(null);
+  const [abrirPsi, setAbrirPsi] = useState(false);
+  const [ofrecerTarea, setOfrecerTarea] = useState(null); // { texto, info }
   const [showReferencias, setShowReferencias] = useState(false);
   const [montaje, setMontaje] = useState(null); // { tipo, pos }
   const [retiroSel, setRetiroSel] = useState(null); // { pos }
@@ -2056,7 +2061,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
     // vigentes localmente. Sin id, TODAS las tareas_extra volvian con
     // id=undefined -- compartiendo el mismo id "undefined", tocar el
     // checkbox de una tildaba/destildaba todas las demas juntas.
-    const tareas_extra = cs.filter(c => c.extra).map(c => ({ id: c.id, texto: c.texto, done: !!c.done, origen: c.origen || null, tipo_origen: c.tipo_origen || "mecanico", creado_por: c.creado_por || null, fecha_origen: c.fecha_origen || todayISO(), estado: c.done ? "COMPLETADA" : "HACER_HOY" }));
+    const tareas_extra = cs.filter(c => c.extra).map(c => ({ id: c.id, texto: c.texto, done: !!c.done, origen: c.origen || null, tipo_origen: c.tipo_origen || "mecanico", creado_por: c.creado_por || null, fecha_origen: c.fecha_origen || todayISO(), estado: c.done ? "COMPLETADA" : "HACER_HOY", auto: !!c.auto }));
     pushQueue({
       id: uuid(), tipo: "cambio_checklist", clienteId, ts: Date.now(), data: {
         receta_id: recetaId.current,
@@ -2064,6 +2069,95 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
       }
     });
     syncQueue();
+  }
+
+  // Vinculo tarea <-> intervencion: toda accion hecha sobre una posicion tacha
+  // su tarea; si no habia ninguna, se crea ya tachada (checkpoint/alargadera
+  // solo tachan, son obligatorios en casi todas las ruedas).
+  function cumplirTarea(accion, pos, destino) {
+    setChecklist(cs => {
+      let i = cs.findIndex(c => !c.done && tareaCoincide(leerTarea(c.texto), accion, pos, destino));
+      // Retirar el neumatico tambien cumple el "retiro obligatorio" del sistema.
+      if (i < 0 && accion === "retiro") i = cs.findIndex(c => !c.done && c.texto.startsWith(`RETIRO OBLIGATORIO en P${pos} `));
+      let next;
+      if (i >= 0) next = cs.map((c, j) => j === i ? { ...c, done: true } : c);
+      else if (accion === "checkpoint" || accion === "alargadera" || cs.some(c => tareaCoincide(leerTarea(c.texto), accion, pos, destino))) return cs;
+      else next = [...cs, { id: uuid(), texto: textoTarea(accion, pos, destino), done: true, extra: true, auto: true, tipo_origen: "mecanico", creado_por: user.nombre, fecha_origen: todayISO() }];
+      persistChecklist(next);
+      return next;
+    });
+  }
+  // Regla: despues de reparar en el momento SIEMPRE hay que regular PSI (salvo
+  // ejes con autoinflado). Queda como tarea sin tachar, asi sobrevive a un
+  // refresh y bloquea el cierre hasta que se haga.
+  function exigirRegulacion(pos) {
+    setChecklist(cs => {
+      const i = cs.findIndex(c => tareaCoincide(leerTarea(c.texto), "regulacion_psi", pos));
+      const next = i >= 0
+        ? cs.map((c, j) => j === i ? { ...c, done: false, origen: null } : c)
+        : [...cs, { id: uuid(), texto: textoTarea("regulacion_psi", pos, null, "obligatoria por reparación"), done: false, extra: true, auto: true, tipo_origen: "sistema", creado_por: "Sistema (Automático)", fecha_origen: todayISO() }];
+      persistChecklist(next);
+      return next;
+    });
+  }
+  function regulacionObligatoria(c) {
+    const info = leerTarea(c.texto);
+    return !!info && info.accion === "regulacion_psi" && !!posData[info.pos] &&
+      checklist.some(x => x.done && tareaCoincide(leerTarea(x.texto), "reparacion", info.pos));
+  }
+  function mensajeFalta(c) {
+    const info = leerTarea(c.texto);
+    if (!info) return `Falta la tarea "${c.texto}".`;
+    if (regulacionObligatoria(c)) return `Reparaste P${info.pos} y falta regular el PSI de P${info.pos}.`;
+    return mensajeTareaPendiente(info);
+  }
+  function pedirGiro(pos) {
+    setConfirmDlg({
+      title: "Confirmar giro de neumático",
+      desc: `¿Registrar el giro (inversión de cara) del neumático en P${pos} (${posData[pos].numero_fuego || "S/N"})?`,
+      onConfirm: () => { registrarIntervencion("giro_neumatico", pos, {}); pushToast("✓ Giro registrado"); setConfirmDlg(null); setInfoPos(null); }
+    });
+  }
+  function pedirRetorqueo(pos) {
+    setConfirmDlg({
+      title: "Confirmar retorqueo",
+      desc: `¿Registrar retorqueo en P${pos} (${posData[pos].numero_fuego || "S/N"})? Se confirma que se tomó la foto de checkpoint.`,
+      onConfirm: () => { registrarIntervencion("retorqueo", pos, {}); pushToast("✓ Retorqueo registrado"); setConfirmDlg(null); setInfoPos(null); }
+    });
+  }
+  function pedirReparacion(pos) {
+    const auto = tieneAutoinflado(axleCfg, pos);
+    setConfirmDlg({
+      title: "Confirmar reparación",
+      desc: `¿Registrar una reparación en P${pos} (${posData[pos].numero_fuego || "S/N"})?${auto ? "" : " Después vas a tener que regular el PSI."}`,
+      onConfirm: () => {
+        registrarIntervencion("reparacion", pos, {});
+        setConfirmDlg(null);
+        if (auto) { pushToast("✓ Reparación registrada"); setInfoPos(null); return; }
+        exigirRegulacion(pos);
+        pushToast("✓ Reparación registrada — ahora regulá el PSI");
+        setInfoPos(null);
+        setTimeout(() => { setAbrirPsi(true); setInfoPos(pos); }, 50);
+      }
+    });
+  }
+  // Lleva al mecanico directo a hacer lo que dice la tarea.
+  function ejecutarTarea(info) {
+    const { accion, pos, destino } = info;
+    if (accion.startsWith("montar_")) {
+      if (posData[pos]) { pushToast(`✕ P${pos} tiene un neumático: primero sacalo`, "red"); return; }
+      setMontaje({ tipo: accion.replace("montar_", ""), pos });
+      return;
+    }
+    if (!posData[pos]) { pushToast(`✕ No hay neumático en P${pos}`, "red"); return; }
+    if (accion === "reparacion") pedirReparacion(pos);
+    else if (accion === "retorqueo") pedirRetorqueo(pos);
+    else if (accion === "giro_neumatico") pedirGiro(pos);
+    else if (accion === "rotacion") confirmarRotacion(pos, destino);
+    else if (accion === "salida_transito") ejecutarSalida(pos, "transito");
+    else if (accion === "salida_reparacion") ejecutarSalida(pos, "reparacion");
+    else if (accion === "retiro") ejecutarSalida(pos, "retiro");
+    else { setAbrirPsi(accion === "regulacion_psi" && !tieneAutoinflado(axleCfg, pos)); setInfoPos(pos); }
   }
 
   function registrarIntervencion(tipo, pos, extra) {
@@ -2077,6 +2171,8 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
     intervenciones.current.push(iv);
     pushQueue({ id: uuid(), tipo: "cambio_item", clienteId, ts: Date.now(), data: { kind: "intervencion", cliente_id: clienteId, item: iv } });
     syncQueue();
+    // El "checkpoint" automatico del montaje de un nuevo tambien tacha su tarea.
+    cumplirTarea(tipo, pos);
     // Fix 3: log de movimientos
     if (tipo === "regulacion_psi") logMovimiento(`Regulación PSI pos ${pos} → ${iv.psi_nuevo} PSI`);
     else if (tipo === "retorqueo") logMovimiento(`Retorqueo pos ${pos}`);
@@ -2093,6 +2189,8 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
     setPosData(s => ({ ...s, [pos]: { ...s[pos], ...cambios } }));
     pushQueue({ id: uuid(), tipo: "cambio_item", clienteId, ts: Date.now(), data: { kind: "extras", cliente_id: clienteId, item: { numero_fuego: d.numero_fuego, ...cambios } } });
     syncQueue();
+    if (cambios.checkpoint) cumplirTarea("checkpoint", pos);
+    if (cambios.alargadera) cumplirTarea("alargadera", pos);
   }
 
   function ejecutarSalida(pos, motivo) {
@@ -2122,6 +2220,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
           syncQueue();
         });
         setPosData(s => { const n = { ...s }; delete n[pos]; return n; });
+        cumplirTarea(motivo === "transito" ? "salida_transito" : "salida_reparacion", pos);
         pushToast("✓ Salida registrada");
         logMovimiento(`Salida pos ${pos} → ${label === "tránsito" ? "Tránsito" : "Reparación"}`, `N° fuego: ${d.numero_fuego}`);
         setConfirmDlg(null); setInfoPos(null);
@@ -2159,6 +2258,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
       syncQueue();
     }
     setPosData(s => { const n = { ...s }; delete n[pos]; return n; });
+    cumplirTarea("retiro", pos);
     pushToast("✓ Retiro registrado");
     logMovimiento(`Salida pos ${pos} → Retiro`, `N° fuego: ${d.numero_fuego}`);
     setRetiroSel(null); setInfoPos(null);
@@ -2196,6 +2296,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
     // sincroniza (por si el montaje vino de fuera de stock y no correspondia
     // descontar nada, o de una fila que ya no contaba en el listado).
     if (data.deBodega) setStockBodega(s => ({ ...s, [tipo]: s[tipo] != null ? Math.max(0, s[tipo] - 1) : s[tipo] }));
+    cumplirTarea(`montar_${tipo}`, pos);
     pushToast("✓ Montaje registrado");
     logMovimiento(`Entrada pos ${pos} → ${tipo === "nuevo" ? "Nuevo" : tipo === "transito" ? "Tránsito" : "Recauchado"}`, `N° fuego: ${data.numero_fuego}`);
     setMontaje(null);
@@ -2234,6 +2335,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
           next[destino] = { ...na, posicion: destino };
           return next;
         });
+        cumplirTarea("rotacion", origen, destino);
         pushToast("✓ Rotación registrada");
         logMovimiento(`Rotación pos ${origen} ↔ pos ${destino}`);
         setConfirmDlg(null);
@@ -2292,16 +2394,15 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
     }
   }
 
-  function agregarTarea() {
-    if (!nuevaTarea.trim()) return;
+  function agregarTarea(texto, info) {
     setChecklist(cs => {
       // Requerimiento 2C: tarea propia del mecanico, marcada como tal para que
       // el Admin sepa quien la agrego (tipo_origen/creado_por/fecha_origen).
-      const next = [...cs, { id: uuid(), texto: nuevaTarea.trim(), done: false, extra: true, tipo_origen: "mecanico", creado_por: user.nombre, fecha_origen: todayISO(), estado: "HACER_HOY" }];
+      const next = [...cs, { id: uuid(), texto, done: false, extra: true, tipo_origen: "mecanico", creado_por: user.nombre, fecha_origen: todayISO(), estado: "HACER_HOY" }];
       persistChecklist(next);
       return next;
     });
-    setNuevaTarea("");
+    if (info) setOfrecerTarea({ texto, info });
   }
   // Requerimiento 2C: derivar una tarea a "Pendiente" (solo si
   // puede_modificar_instructivo) — sale del checklist activo de hoy y queda
@@ -2374,8 +2475,9 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
     // hoy (sistema + admin + mecanico, ya no solo las del sistema como antes)
     // — las que ya se derivaron a mano a Pendiente ya salieron de `checklist`
     // (ver diferirTarea), asi que no entran en el divisor.
-    const totalActivas = checklist.length;
-    const cumplidas = checklist.filter(c => c.done).length;
+    const planificadas = checklist.filter(c => !c.auto);
+    const totalActivas = planificadas.length;
+    const cumplidas = planificadas.filter(c => c.done).length;
     const sinCompletar = checklist.filter(c => !c.done);
     // Requerimiento 3.3: lo que quedo sin completar al cerrar se deriva solo
     // a Pendiente (no hace falta que el mecanico lo mueva a mano) — queda
@@ -2507,11 +2609,11 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
           // escala, absorbe PSI/rotacion sobre esa posicion.
           const esCritica = c.texto.startsWith("RETIRO OBLIGATORIO");
           return (
-            <div key={c.id} onClick={() => tieneModal && setInfoPos(posMatch)}
+            <div key={c.id} onClick={() => { const info = leerTarea(c.texto); if (info && !c.done) ejecutarTarea(info); else if (tieneModal) setInfoPos(posMatch); }}
               className={cx("w-full text-left rounded-2xl border shadow-card px-4 py-3 flex items-center gap-3",
                 esCritica ? "bg-[#FEF2F2] border-[#FCA5A5] border-l-4 border-l-[#DC2626]" : "bg-white border-bd",
                 !esCritica && c.origen && "border-l-4 border-l-amber-500", tieneModal && "cursor-pointer")}>
-              <button onClick={(e) => { e.stopPropagation(); setChecklist(cs => { const next = cs.map(x => x.id === c.id ? { ...x, done: !x.done } : x); persistChecklist(next); return next; }); }} className="shrink-0">
+              <button onClick={(e) => { e.stopPropagation(); const info = leerTarea(c.texto); if (info) { if (!c.done) pushToast(`✕ ${mensajeFalta(c)}`, "red"); return; } setChecklist(cs => { const next = cs.map(x => x.id === c.id ? { ...x, done: !x.done } : x); persistChecklist(next); return next; }); }} className="shrink-0">
                 <span className={cx("w-6 h-6 rounded-lg flex items-center justify-center", c.done ? "bg-ink" : "bg-white border border-[#D1D5DB]")}>
                   {c.done && <Icon.check width="14" height="14" className="text-white" />}
                 </span>
@@ -2524,7 +2626,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
               {c.extra && <Icon.pencil width="15" height="15" className="text-muted shrink-0" />}
               {/* Requerimiento 2C: solo si el mecanico tiene permiso — sin el
                   permiso, unicamente puede tachar (COMPLETADA), no derivar. */}
-              {user.puede_modificar_instructivo && !c.done && (
+              {(user.puede_modificar_instructivo || leerTarea(c.texto)) && !c.done && !regulacionObligatoria(c) && (
                 <button onClick={(e) => { e.stopPropagation(); diferirTarea(c); }} className="text-[11px] font-bold text-[#92400E] px-2.5 py-1.5 rounded-full bg-[#FEF3C7] shrink-0 whitespace-nowrap">➡️ A Pendiente</button>
               )}
             </div>
@@ -2532,10 +2634,7 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
         })}
       </div>
       {user.puede_modificar_instructivo && (
-        <div className="flex gap-2 mb-6">
-          <TextInput placeholder="Agregar tarea personalizada" value={nuevaTarea} onChange={e => setNuevaTarea(e.target.value)} onKeyDown={e => { if (e.key === "Enter") agregarTarea(); }} />
-          <Button variant="subtle" onClick={agregarTarea}>+ Agregar</Button>
-        </div>
+        <div className="mb-6"><SelectorTarea equipo={equipo} onAgregar={agregarTarea} /></div>
       )}
 
       {/* Fix 3: log informativo de movimientos, solo lectura — sin checkboxes
@@ -2559,9 +2658,9 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
         <div>
           <Button className="w-full" disabled={saving || !puedeFinalizar} onClick={finalizar}>{saving ? <span className="spinner" /> : "Finalizar hoja de cambio"}</Button>
           {!puedeFinalizar && (
-            <p className="text-[11.5px] text-[#92400E] font-semibold text-center mt-1.5">
-              Te faltan {tareasNuevasSinGestionar.length} tarea{tareasNuevasSinGestionar.length !== 1 ? "s" : ""} por gestionar (tildarla o enviarla a Pendiente)
-            </p>
+            <div className="text-[11.5px] text-[#92400E] font-semibold text-center mt-1.5 max-h-[72px] overflow-y-auto">
+              {tareasNuevasSinGestionar.map(c => <p key={c.id}>{mensajeFalta(c)}</p>)}
+            </div>
           )}
         </div>
         <div>
@@ -2590,16 +2689,11 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
       {infoPos != null && posData[infoPos] && (
         <TireInfoModal pos={infoPos} data={posData[infoPos]} cfg={cfg} equipo={equipo} axleCfg={axleCfg}
           pendienteAprobacion={!!(posData[infoPos].numero_fuego && fuegosPendientes.includes(posData[infoPos].numero_fuego))}
-          onClose={() => setInfoPos(null)}
+          abrirPsi={abrirPsi}
+          onClose={() => { setInfoPos(null); setAbrirPsi(false); }}
           onToggleAlargadera={(v) => actualizarExtras(infoPos, { alargadera: v })}
           onToggleCheckpoint={(v) => actualizarExtras(infoPos, { checkpoint: v })}
-          onGirar={() => {
-            setConfirmDlg({
-              title: "Confirmar giro de neumático",
-              desc: `¿Registrar el giro (inversión de cara) del neumático en P${infoPos} (${posData[infoPos].numero_fuego})?`,
-              onConfirm: () => { registrarIntervencion("giro_neumatico", infoPos, {}); pushToast("✓ Giro registrado"); setConfirmDlg(null); setInfoPos(null); }
-            });
-          }}
+          onGirar={() => pedirGiro(infoPos)}
           onRegularPsi={(nuevoPsi) => {
             setConfirmDlg({
               title: "Confirmar regulación de PSI",
@@ -2614,24 +2708,12 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
                 registrarIntervencion("regulacion_psi", infoPos, { psi_nuevo: parseInt(nuevoPsi, 10), timestamp_inicio: ahora, timestamp_fin: ahora });
                 if (ev.status !== "ok") pushQueue({ id: uuid(), tipo: "alerta", clienteId, ts: Date.now(), data: { id: uuid(), cliente_id: clienteId, equipo_id: equipo.id_equipo, mecanico_id: user.id, tipo: parseInt(nuevoPsi, 10) < ev.psiObjetivo ? "psi_bajo" : "psi_alto", severidad: ev.status === "alerta" ? "rojo" : "amarillo", titulo: "PSI fuera de rango tras regulación", descripcion: `P${infoPos} quedó en ${nuevoPsi} psi (objetivo ${ev.psiObjetivo})`, posicion: infoPos, numero_fuego: posData[infoPos].numero_fuego, leida_mecanico: false, leida_admin: false, leida_superadmin: false } });
                 pushToast("✓ Regulación guardada");
-                setConfirmDlg(null); setInfoPos(null);
+                setConfirmDlg(null); setInfoPos(null); setAbrirPsi(false);
               }
             });
           }}
-          onRetorqueo={() => {
-            setConfirmDlg({
-              title: "Confirmar retorqueo",
-              desc: `¿Registrar retorqueo en P${infoPos} (${posData[infoPos].numero_fuego})? Se confirma que se tomó la foto de checkpoint.`,
-              onConfirm: () => { registrarIntervencion("retorqueo", infoPos, {}); pushToast("✓ Retorqueo registrado"); setConfirmDlg(null); setInfoPos(null); }
-            });
-          }}
-          onReparacion={() => {
-            setConfirmDlg({
-              title: "Confirmar reparación",
-              desc: `¿Registrar una reparación en P${infoPos} (${posData[infoPos].numero_fuego})?`,
-              onConfirm: () => { registrarIntervencion("reparacion", infoPos, {}); pushToast("✓ Reparación registrada"); setConfirmDlg(null); setInfoPos(null); }
-            });
-          }}
+          onRetorqueo={() => pedirRetorqueo(infoPos)}
+          onReparacion={() => pedirReparacion(infoPos)}
         />
       )}
 
@@ -2653,6 +2735,8 @@ function CambioForm({ user, clienteId, equipo, cfg, axleCfg, posDataInicial, che
           onConfirm={(payload) => confirmarRetiro(retiroSel.pos, payload)} />
       )}
 
+      {ofrecerTarea && <Confirm title="¿La hacés ahora?" desc={`Tarea agregada: ${ofrecerTarea.texto}. Confirmá para ir a hacerla; si cancelás queda pendiente en la lista.`}
+        onConfirm={() => { const info = ofrecerTarea.info; setOfrecerTarea(null); ejecutarTarea(info); }} onCancel={() => setOfrecerTarea(null)} />}
       {confirmDlg && <Confirm title={confirmDlg.title} desc={confirmDlg.desc} onConfirm={confirmDlg.onConfirm} onCancel={() => setConfirmDlg(null)} />}
     </div>
   );
@@ -2676,9 +2760,9 @@ function OrigenNeumaticoBadge({ numeroFuego }) {
   if (!origen || !ORIGEN_BADGE[origen]) return null;
   return <Badge color={ORIGEN_BADGE[origen].color}>{ORIGEN_BADGE[origen].label}</Badge>;
 }
-function TireInfoModal({ pos, data, cfg, equipo, axleCfg, onClose, onRegularPsi, onRetorqueo, onReparacion, onGirar, pendienteAprobacion, onToggleAlargadera, onToggleCheckpoint }) {
+function TireInfoModal({ pos, data, cfg, equipo, axleCfg, onClose, onRegularPsi, onRetorqueo, onReparacion, onGirar, pendienteAprobacion, onToggleAlargadera, onToggleCheckpoint, abrirPsi }) {
   const [psiField, setPsiField] = useState(String(data.psi || ""));
-  const [showPsi, setShowPsi] = useState(false);
+  const [showPsi, setShowPsi] = useState(!!abrirPsi);
   const esDireccional = axleCfg && ejeTipoDePosicion(axleCfg, pos) === "D";
   // Requerimiento: "Tiene Autoinflado" por eje -- oculta la solicitud y
   // validacion de PSI (boton de regulacion, dato "PSI actual") en la HC.

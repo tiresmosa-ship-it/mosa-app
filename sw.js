@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "mosa-system-shell-v84";
+﻿const CACHE_NAME = "mosa-system-shell-v85";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,6 +12,7 @@ const APP_SHELL = [
   "./js/supabase.js",
   "./js/ui-components.js",
   "./js/hoja-compartir.js",
+  "./js/tareas.js",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

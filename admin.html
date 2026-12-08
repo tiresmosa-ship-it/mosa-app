@@ -53,6 +53,7 @@
 
 <script src="js/supabase.js"></script>
 <script src="js/hoja-compartir.js"></script>
+<script src="js/tareas.js"></script>
 <script type="text/babel" data-presets="react">
 /* =====================================================================
    MOSA System — kit de UI compartido (JSX). Cargado con Babel en modo
@@ -1004,10 +1005,7 @@ function RecomendacionesModal({ auditoriaId, equipoId, equipoLabel, adminUser, p
             </div>
           ))}
           {!recs.length && <p className="text-[13.5px] text-muted text-center py-6">Sin recomendaciones activas para este equipo.</p>}
-          <div className="flex gap-2 pt-2 border-t border-bd">
-            <TextInput placeholder="Cargar nueva tarea" value={nuevaTarea} onChange={e => setNuevaTarea(e.target.value)} onKeyDown={e => { if (e.key === "Enter") agregarTarea(); }} className="h-10 text-[13px]" />
-            <Button variant="subtle" className="h-10 px-4 text-[13px]" disabled={!nuevaTarea.trim() || agregando} onClick={agregarTarea}>{agregando ? <span className="spinner" /> : "➕ Agregar Tarea"}</Button>
-          </div>
+          <div className="pt-2 border-t border-bd"><SelectorTarea equipoId={equipoId} onAgregar={async (texto) => { await db.agregarTareaEquipo(equipoId, texto, adminUser); cargar(); if (onCambio) onCambio(); pushToast("✓ Tarea agregada"); }} /></div>
         </div>
       )}
     </Modal>
@@ -1037,7 +1035,7 @@ function HojaCambioEnVivoModal({ auditoriaId, equipoId, equipoLabel, adminUser, 
     return () => { sb.removeChannel(canal); };
   }, [receta && receta.id]);
 
-  async function agregar() {
+  async function agregar(nuevaTarea) {
     if (!nuevaTarea.trim()) return;
     setAgregando(true);
     try {
@@ -1108,10 +1106,7 @@ function HojaCambioEnVivoModal({ auditoriaId, equipoId, equipoLabel, adminUser, 
               {!postergadas.length && <p className="text-[12.5px] text-muted">Sin tareas postergadas.</p>}
             </div>
           </div>
-          <div className="flex gap-2 pt-2 border-t border-bd">
-            <TextInput placeholder="Agregar tarea de texto libre" value={nuevaTarea} onChange={e => setNuevaTarea(e.target.value)} onKeyDown={e => { if (e.key === "Enter") agregar(); }} className="h-10 text-[13px]" />
-            <Button variant="subtle" className="h-10 px-4 text-[13px]" disabled={!nuevaTarea.trim() || agregando} onClick={agregar}>{agregando ? <span className="spinner" /> : "+ Agregar"}</Button>
-          </div>
+          <div className="pt-2 border-t border-bd"><SelectorTarea equipoId={equipoId} onAgregar={agregar} /></div>
         </div>
       )}
     </Modal>
@@ -2180,7 +2175,7 @@ function TareasPendientesSeccion({ equipo, adminUser, pushToast }) {
     setReasignando(null);
   }
 
-  async function agregarTarea() {
+  async function agregarTarea(nuevaTarea) {
     if (!nuevaTarea.trim()) return;
     setAgregando(true);
     try {
@@ -2228,10 +2223,7 @@ function TareasPendientesSeccion({ equipo, adminUser, pushToast }) {
           </table>
         </div>
       )}
-      <div className="flex gap-2 mb-4">
-        <TextInput placeholder="Agregar tarea para este equipo" value={nuevaTarea} onChange={e => setNuevaTarea(e.target.value)} onKeyDown={e => { if (e.key === "Enter") agregarTarea(); }} className="h-9 text-[12.5px]" />
-        <Button variant="subtle" className="h-9 px-3 text-[12.5px]" disabled={agregando} onClick={agregarTarea}>{agregando ? <span className="spinner" /> : "+ Agregar tarea"}</Button>
-      </div>
+      <div className="mb-4"><SelectorTarea equipoId={equipo.id_equipo} onAgregar={agregarTarea} /></div>
     </div>
   );
 }
@@ -2745,7 +2737,7 @@ function InstructivoCard({ r, adminUser, pushToast, onRefrescar }) {
     } catch (e) { console.error("No se pudo derivar la tarea", e); pushToast("✕ No se pudo derivar la tarea", "red"); }
     setOcupado(null);
   }
-  async function agregarTareaAdmin() {
+  async function agregarTareaAdmin(nuevaTarea) {
     if (!nuevaTarea.trim()) return;
     setOcupado("nueva");
     try {
@@ -2782,10 +2774,7 @@ function InstructivoCard({ r, adminUser, pushToast, onRefrescar }) {
         ))}
         {!recs.length && !extras.length && <p className="text-[13px] text-muted">Sin tareas registradas.</p>}
       </div>
-      <div className="flex gap-2 mt-3 pt-3 border-t border-bd">
-        <TextInput placeholder="Agregar tarea al instructivo" value={nuevaTarea} onChange={e => setNuevaTarea(e.target.value)} onKeyDown={e => { if (e.key === "Enter") agregarTareaAdmin(); }} className="h-9 text-[12.5px]" />
-        <Button variant="subtle" className="h-9 px-3 text-[12.5px]" disabled={ocupado === "nueva"} onClick={agregarTareaAdmin}>+ Agregar</Button>
-      </div>
+      <div className="mt-3 pt-3 border-t border-bd"><SelectorTarea equipoId={r.equipo && r.equipo.id_equipo} onAgregar={agregarTareaAdmin} /></div>
     </div>
   );
 }
@@ -6557,7 +6546,7 @@ function OrdenRevisionDetalle({ orden, adminUser, onBack, onCambio }) {
     } catch (e) { console.error(e); pushToast("✕ No se pudo resolver la discrepancia", "red"); }
   }
   // Tarea nueva: queda pendiente en el equipo y sale en el proximo instructivo.
-  async function agregarTarea() {
+  async function agregarTarea(nuevaTarea) {
     if (!nuevaTarea.trim() || !a.equipo_id) return;
     setOcupado("nueva");
     try {
@@ -6690,10 +6679,7 @@ function OrdenRevisionDetalle({ orden, adminUser, onBack, onCambio }) {
         <h2 className="text-[15px] font-bold">Tareas pendientes para el próximo mecánico</h2>
         <p className="text-[13px] text-muted">Salen en el instructivo la próxima vez que alguien tome este equipo.</p>
         {agregadasPorSupervision.map(t => <TareaLinea key={t.id + t.texto} t={t} tono="bg-[#F9FAFB]" puedeCorregir onCorregir={(x, txt) => corregirTarea("tareas_diferidas", x, txt)} />)}
-        <div className="flex gap-2">
-          <TextInput placeholder="Agregar una tarea pendiente…" value={nuevaTarea} onChange={e => setNuevaTarea(e.target.value)} onKeyDown={e => { if (e.key === "Enter") agregarTarea(); }} />
-          <Button className="px-4" disabled={ocupado === "nueva" || !nuevaTarea.trim()} onClick={agregarTarea}>{ocupado === "nueva" ? "…" : "Agregar"}</Button>
-        </div>
+        <div className=""><SelectorTarea equipoId={a.equipo_id} onAgregar={agregarTarea} /></div>
       </section>
 
       <section className="bg-white rounded-2xl border border-bd shadow-card p-5 flex flex-wrap gap-3 items-center justify-between">
